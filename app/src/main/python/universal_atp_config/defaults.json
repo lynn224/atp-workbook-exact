@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "source": "VBA STANDARD_MODULES/modATPConfig.bas",
+  "project_approved_overrides": {
+    "pole_image_margin_pt": {"legacy_vba_default": 2.0, "effective_default": 5.0, "reason": "Keputusan proyek: margin 5 pt diseragamkan untuk seluruh workflow termasuk Pole."}
+  },
+  "values": {
+    "max_pixel": 1200,
+    "jpeg_quality": 60,
+    "max_slots_per_sheet": 8,
+    "safety_inset_pt": 0.25,
+    "min_shape_size_pt": 1.0,
+    "shape_cleanup_tolerance_pt": 0.5,
+    "image_margin_pt": 5.0,
+    "pole_image_margin_pt": 5.0,
+    "min_container_cells": 16,
+    "max_scan_rows": 200,
+    "max_initial_grid_columns": 30,
+    "max_border_trace_columns": 40,
+    "vertical_sort_tolerance_pt": 5.0,
+    "template_sheet_name": "template",
+    "fat_line_base_name": "FAT LINE",
+    "punchlist_sheet_prefix": "PUNCHLIST",
+    "sheet_title_cell": "C2",
+    "max_port_number": 8,
+    "after_splitter_header_keyword": "after splitter",
+    "feeder_ports_per_slot": 8,
+    "feeder_slots_per_page": 4,
+    "distribution_output_base_prefix": "E2E OPM Distribution",
+    "distribution_input_sheet_prefix": "OPM FAT ",
+    "distribution_anchor_text": "Test (dBm)",
+    "distribution_rows_below_anchor_to_clear": 32,
+    "distribution_rows_per_input_block": 16,
+    "distribution_inputs_per_anchor": 2,
+    "distribution_max_anchors_per_page": 5
+  }
+}

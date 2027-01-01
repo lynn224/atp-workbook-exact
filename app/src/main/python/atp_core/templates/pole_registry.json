@@ -1,0 +1,15 @@
+{
+  "registry_version": "2.0",
+  "template_source": "template",
+  "type_identity": "canonical_pole_identity(category + pole_number + resolved_physical_size)",
+  "categories": [
+    "NEW",
+    "EXT"
+  ],
+  "dynamic_types": true,
+  "header_rule": "POLE CLUSTER NEW {physical_size}",
+  "ext_header_rule": "POLE CLUSTER EXT {physical_size}",
+  "physical_size_default": "derive_from_two_digit_pole_number (75 -> 7/5)",
+  "physical_size_manual_override": true,
+  "note": "Ukuran otomatis diturunkan dari dua digit nomor Pole; override manual diperbolehkan. Nama sheet dan C2 berasal dari satu identitas kanonis. Tidak ada master sheet Pole khusus; layout dipindai dari template."
+}

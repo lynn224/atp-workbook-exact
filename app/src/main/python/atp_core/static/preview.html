@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>ATP Workbook Preview</title>
+  <style>
+    :root{color-scheme:light;--line:#d9dee7;--ink:#172033;--muted:#647084;--surface:#fff;--soft:#f4f6f9}
+    *{box-sizing:border-box}body{margin:0;background:var(--soft);color:var(--ink);font:14px system-ui,-apple-system,Segoe UI,sans-serif}
+    header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);padding:10px 14px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+    h1{font-size:16px;margin:0 12px 0 0;font-weight:650}.path{display:flex;gap:6px;flex:1;min-width:min(100%,260px)}input{min-width:0;flex:1;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+    button{border:1px solid var(--line);background:white;border-radius:8px;padding:8px 11px;font:inherit;cursor:pointer}button:disabled{opacity:.4;cursor:default}button.primary{background:#172033;color:white;border-color:#172033}
+    .toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.status{color:var(--muted);font-size:12px;min-width:100px}
+    main{display:grid;grid-template-columns:170px minmax(0,1fr);height:calc(100dvh - 60px)}aside{overflow:auto;border-right:1px solid var(--line);padding:10px;background:#fff}.thumb{width:100%;margin:0 0 10px;padding:6px;background:white}.thumb canvas{display:block;width:100%;height:auto}.thumb.active{outline:2px solid #52647f}
+    #stage{overflow:auto;overscroll-behavior:contain;padding:18px;display:flex;align-items:flex-start;justify-content:center}#pageWrap{transform-origin:top center;touch-action:pan-x pan-y}#pageCanvas{display:block;background:#fff;box-shadow:0 2px 14px #15233a20;max-width:none}
+    #message{position:fixed;inset:60px 0 0;display:grid;place-items:center;padding:24px;color:var(--muted);text-align:center;pointer-events:none}#message[hidden]{display:none}
+    @media(max-width:680px){main{grid-template-columns:76px minmax(0,1fr)}aside{padding:6px}.thumb{padding:3px;margin-bottom:7px}#stage{padding:8px}header{gap:6px}h1{width:100%}.path{min-width:100%}.status{flex:1}}
+  </style>
+</head>
+<body>
+<header>
+  <h1>ATP Workbook Preview</h1>
+  <form id="openForm" class="path"><input id="workbookPath" placeholder="Path workbook pada server, contoh /data/ATP.xlsx" required><button class="primary" type="submit">Buka</button></form>
+  <div class="toolbar">
+    <button id="prev" disabled>‹</button><span id="pageLabel">0 / 0</span><button id="next" disabled>›</button>
+    <button id="minus" disabled>−</button><span id="zoomLabel">100%</span><button id="plus" disabled>+</button>
+    <button id="width" disabled>Lebar</button><button id="fit" disabled>Halaman</button><button id="reset" disabled>100%</button><button id="full">Layar penuh</button>
+  </div><span id="status" class="status">Masukkan path workbook.</span>
+</header>
+<main><aside id="thumbnails" aria-label="Navigasi halaman"></aside><section id="stage"><div id="pageWrap"><canvas id="pageCanvas"></canvas></div></section></main>
+<div id="message">Preview akan tampil di sini. Render menggunakan LibreOffice dan PDF.js.</div>
+<script type="module" src="/static/preview.js"></script>
+</body></html>

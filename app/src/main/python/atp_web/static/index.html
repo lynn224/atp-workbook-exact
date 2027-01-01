@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17251d">
+  <title>WORKBOOK GENERATOR — Dokumentasi lapangan</title>
+  <link rel="stylesheet" href="/static/style.css?rev=original-ui-workflow-collapse-20261227-1&layout=workflow-header-alignment-2&hotfix=beta-master-r2-progress-20261231-1&r3=artifact-preview-20261231-1&r4=followup-no-output-preview-download-gate-20270101-1">
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="WORKBOOK GENERATOR">
+      <span class="brand-mark">WG</span>
+      <span><strong>WORKBOOK GENERATOR</strong><small>Dokumentasi lapangan.</small></span>
+    </a>
+    <div class="top-meta"><button type="button" class="button button-quiet guide-trigger" id="guideOpen">Panduan Penggunaan</button><span class="server-indicator" hidden><i></i><b id="healthText">Memeriksa server…</b></span></div>
+  </header>
+  <div class="auth-panel" id="authPanel" hidden><label><span>Token akses server</span><input type="password" id="accessToken" autocomplete="current-password" placeholder="Masukkan token akses"></label><button type="button" class="button button-quiet" id="saveAccessToken">Hubungkan</button></div>
+
+  <main>
+    <section class="hero">
+      <div>
+        <h1>Dokumentasi Lapangan</h1>
+        <p class="hero-copy">Susun foto dan data ke dalam workbook.</p>
+      </div>
+      
+    </section>
+
+    <form id="projectForm" novalidate>
+      <section class="section-block">
+        <div class="section-heading"><div><h2>Identitas proyek</h2><p>Lengkapi empat identitas utama proyek.</p></div></div>
+        <div class="identity-grid">
+          <label class="field"><span>Region <b>*</b></span><input id="region" required placeholder="Region"></label>
+          <label class="field"><span>OLT Name <b>*</b></span><input id="olt_name" required placeholder="OLT Name"></label>
+          <label class="field"><span>Cluster Name <b>*</b></span><input id="cluster_name" required placeholder="Cluster Name"></label>
+          <label class="field"><span>Cluster ID <b>*</b></span><input id="cluster_id" required placeholder="Cluster ID"></label>
+        </div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading"><div><h2>Workbook Template</h2><p>Gunakan template bawaan atau unggah workbook .xlsx milik proyek.</p></div></div>
+        <div class="template-upload"><label class="field"><span>Workbook Template (opsional)</span><input type="file" id="workbookTemplate" accept=".xlsx"></label><div id="templateStatus" class="file-info">Template bawaan akan digunakan jika tidak ada file dipilih. File .xlsm belum didukung.</div></div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading"><div><h2>Pilih jenis dokumentasi</h2><p>Aktifkan jenis dokumentasi yang digunakan, unggah foto, lalu periksa hasil pengelompokan dan lengkapi penetapan yang diperlukan.</p></div></div>
+        <div id="workflowList" class="workflow-list"></div>
+      </section>
+
+      <section class="section-block">
+        <div class="section-heading"><div><h2>Sumber caption tambahan <small>(opsional)</small></h2><p>Unggah Dokumen ATP jika ingin mengambil caption port secara otomatis.</p></div></div>
+        <div class="template-upload"><label class="field"><span>Unggah Dokumen ATP (.xlsx)</span><input type="file" id="dokumenAtp" accept=".xlsx"></label><button type="button" class="button button-quiet" id="inspectDokumenAtp" disabled>Periksa sumber port</button><div id="dokumenAtpStatus" class="file-info">Tanpa Dokumen ATP, caption dapat dimasukkan manual atau melalui TXT/CSV.</div><div id="dokumenAtpSummary" class="atp-source-summary" hidden></div></div>
+      </section>
+      <section class="section-block">
+        <div class="section-heading"><div><h2>Kompresi foto</h2><p>Secara default foto asli dipertahankan.</p></div></div>
+        <div class="template-upload"><label class="field"><span>Mode kompresi</span><select id="compressionMode"><option value="none">Asli — tanpa kompresi browser (disarankan)</option><option value="images">Kompres foto satuan — maks. 1200 px, JPEG 60%</option></select></label><div id="compressionStatus" class="file-info">ZIP diunggah apa adanya. PNG mempertahankan transparansi; format yang tidak didukung tidak diubah. Foto yang sudah dikompres browser tidak dikompres ulang oleh Core.</div></div>
+      </section>
+
+      <section class="section-block advanced-block">
+        <details id="advanced">
+          <summary><span><b>Konfigurasi lanjutan</b><small>Pengaturan kapasitas dan perilaku workbook</small></span><span class="summary-chevron">＋</span></summary>
+          <div id="configGroups" class="config-groups"></div>
+          <div class="advanced-actions"><button type="button" class="button button-quiet" id="resetConfig">Pulihkan default</button><button type="button" class="button button-quiet" id="saveProfile">Simpan profil proyek</button></div>
+        </details>
+      </section>
+
+      <section class="section-block generate-block">
+        <div class="section-heading"><div><h2>Pemeriksaan akhir &amp; pembuatan workbook</h2><p>Pastikan identitas, foto, pemetaan, dan sumber data sudah lengkap sebelum membuat workbook.</p></div></div>
+        <div class="preflight" id="preflight"><span class="preflight-dot"></span><span id="preflightText">Belum ada jenis dokumentasi yang diaktifkan.</span></div>
+        <details class="process-summary" id="processSummary"><summary>Ringkasan pemeriksaan <span id="summaryHeadline">Belum ada jenis dokumentasi aktif</span></summary><div id="summaryDetails">Ringkasan dihitung dari foto, penetapan, dan konfigurasi yang digunakan.</div></details>
+        <div class="output-name-box"><label class="field"><span>Nama file output <b>*</b></span><input id="project_name" required maxlength="120" autocomplete="off" placeholder="Contoh: Dokumentasi_FDT2_Kuniran"><small>Nama ini digunakan sebagai nama workbook hasil.</small></label></div>
+        <div class="consent-box"><b>Pemberitahuan, Batasan Fungsi, dan Tanggung Jawab Pengguna</b>
+          <div class="consent-scroll" id="consentNotice" tabindex="0" aria-label="Pemberitahuan penggunaan">
+          <p><strong>1. Ruang lingkup aplikasi.</strong> WORKBOOK GENERATOR hanya membantu memasukkan dan menyusun foto serta data yang diberikan pengguna ke dalam Workbook Dokumentasi berdasarkan template, pilihan jenis dokumentasi, urutan, dan konfigurasi yang ditetapkan. Aplikasi bukan alat inspeksi lapangan, audit teknis, penilaian mutu pekerjaan, atau sistem pengesahan dokumen.</p>
+          <p><strong>2. Bukan verifikasi kebenaran.</strong> Proses unggah, pendataan foto, pengelompokan, pemetaan caption, dan generate tidak menjamin bahwa foto benar-benar menggambarkan lokasi, perangkat, port, FAT, Pole, FDT, atau pekerjaan yang dimaksud. Aplikasi tidak mengesahkan kebenaran, keaslian, waktu pengambilan, kelengkapan, maupun kesesuaian teknis sumber.</p>
+          <p><strong>3. Tanggung jawab sumber dan pemetaan.</strong> Pengguna wajib memastikan seluruh file yang diunggah memang boleh digunakan dan sesuai proyek. Pengguna bertanggung jawab atas identitas Region, OLT Name, Cluster Name, Cluster ID, pilihan jenis dokumentasi, kode dan kategori, status, grouping, urutan foto, jumlah foto, serta nilai port/caption dari Dokumen ATP atau sumber manual.</p>
+          <p><strong>4. Hasil bukan dokumen yang otomatis tervalidasi.</strong> Workbook yang berhasil dibuat tetap harus diperiksa. Periksa nama dan urutan sheet, identitas pada workbook, posisi dan orientasi foto, caption setiap port, pasangan foto, halaman kosong, gambar terpotong, serta tampilan dan hasil cetak. Jangan menyerahkan atau menggunakan workbook sebelum pemeriksaan tersebut selesai.</p>
+          <p><strong>5. Template dan Dokumen ATP.</strong> Struktur workbook hasil mengikuti template yang digunakan. Dokumen ATP hanya menjadi sumber nilai/caption sesuai layout yang dikenali; aplikasi tidak menilai apakah nilai pengukuran benar secara teknis. Sel kosong pada sumber dapat menghasilkan posisi caption kosong dan tidak boleh dianggap sebagai hasil pengukuran.</p>
+          <p><strong>6. Pemrosesan berkas.</strong> Foto dan workbook dikirim ke server untuk diproses. Pengguna harus memiliki hak dan kewenangan untuk mengunggah data tersebut. Jangan unggah informasi rahasia atau data pihak lain tanpa izin. Berkas sementara mengikuti kebijakan retensi dan konfigurasi server yang digunakan.</p>
+          <p><strong>7. Kegagalan dan pengecualian.</strong> Jika proses menampilkan peringatan, file ditolak, foto memerlukan penetapan, atau hasil tidak lengkap, pengguna wajib menyelesaikan masalah dan menjalankan pemeriksaan ulang. Status proses berhasil hanya menunjukkan file workbook berhasil dibuat, bukan menyatakan isi dokumen telah benar.</p>
+          </div>
+          <label class="consent-line"><input type="checkbox" id="consent" required disabled><span>Saya telah membaca dan memahami seluruh pemberitahuan di atas. Saya memastikan sumber yang saya unggah boleh digunakan, bertanggung jawab atas seluruh identitas dan pemetaan data, serta akan memeriksa isi dan tampilan Workbook Dokumentasi secara menyeluruh sebelum digunakan atau diserahkan.</span></label>
+          <small class="consent-hint" id="consentHint">Gulir pemberitahuan sampai akhir untuk mengaktifkan persetujuan.</small>
+        </div>
+        <div class="progress-wrap" id="progressWrap" hidden aria-live="polite">
+          <div class="progress-meta"><span id="progressLabel">Menyiapkan upload…</span><b id="progressPct">0%</b></div>
+          <div class="progress-track"><i id="progressBar"></i></div>
+          <small id="progressOperation">Menunggu Generate.</small>
+        </div>
+        <div class="submit-row"><button class="button button-primary" type="submit" id="generateBtn" disabled>Buat workbook <span>→</span></button><span id="formStatus" role="status" aria-live="polite"></span></div>
+      </section>
+    </form>
+    <section class="output-actions" id="outputActions" hidden aria-live="polite">
+      <div><b>Workbook berhasil dibuat</b><small id="outputArtifactInfo">Artefak tersimpan sementara di server.</small></div>
+      <div class="output-action-buttons"><button class="button button-primary" type="button" id="outputDownloadBtn">Download</button></div>
+    </section>
+    <dialog class="guide-dialog" id="guidePanel" aria-labelledby="guideTitle"><div class="guide-dialog-head"><div><span class="eyebrow">PUSAT BANTUAN</span><h2 id="guideTitle">Panduan Penggunaan</h2><p>Petunjuk ringkas penggunaan WORKBOOK GENERATOR.</p></div><button type="button" class="button button-quiet guide-close" id="guideClose" aria-label="Tutup panduan">Tutup ✕</button></div><div class="guide-dialog-body">
+      <section><h3>A. Persiapan proyek</h3><ol><li>Isi <b>Region, OLT Name, Cluster Name, dan Cluster ID</b>. Keempatnya wajib karena digunakan sebagai identitas workbook. Pastikan ejaan dan ID sama dengan dokumen proyek.</li><li>Isi <b>Nama file output</b> di bagian Pemeriksaan akhir &amp; pembuatan workbook. Nama ini digunakan sebagai nama berkas workbook hasil. Ekstensi <code>.xlsx</code> ditambahkan otomatis jika belum ditulis.</li><li>Gunakan template bawaan jika tidak ada template proyek khusus. Jika mengunggah Workbook Template, gunakan file <code>.xlsx</code> yang kompatibel. File <code>.xlsm</code> dan pelestarian macro belum didukung.</li><li>Dokumen ATP memuat sumber data <b>Feeder/Subfeeder</b> dan <b>Distribution</b>. Unggah berkas <code>.xlsx</code>, tekan <b>Periksa sumber port</b>, lalu periksa ringkasan dan peringatannya.</li><li>Nilai <b>Feeder/Subfeeder After Splitter</b> dapat digunakan sebagai caption jenis dokumentasi After Splitter. Nilai <b>Before Splitter tidak dimasukkan ke caption</b> dan hanya ditampilkan dalam pemeriksaan sumber. Jenis dokumentasi Before Splitter tetap menggunakan caption deskriptif dari template.</li><li>Data <b>Distribution</b> digunakan sebagai sumber caption untuk jenis dokumentasi OPM FAT jika opsi Dokumen ATP dipilih. Periksa Line, jumlah blok, blok kosong, dan urutan port sebelum generate.</li></ol></section>
+      <section><h3>B. Menyiapkan foto</h3><ol><li>Aktifkan jenis dokumentasi yang benar-benar digunakan. Setiap jenis dokumentasi memiliki sumber foto dan aturan penamaannya sendiri.</li><li>Unggah foto satuan atau ZIP. ZIP diproses apa adanya pada mode default. Folder dalam ZIP membantu mengelompokkan sumber jika nama dan struktur foldernya informatif.</li><li>Jangan mencampur foto dari jenis dokumentasi berbeda dalam satu input jenis dokumentasi. Hindari file duplikat, file rusak, format yang tidak didukung, atau foto yang tidak berhak digunakan.</li><li>Mode kompresi browser bersifat opsional dan secara default nonaktif. Jika diaktifkan, foto satuan dapat diperkecil hingga sisi terpanjang 1200 px dan JPEG quality 60%; ini dapat mengurangi detail. ZIP tidak dikompres ulang oleh browser.</li></ol></section>
+      <section><h3>C. Pengaturan setiap jenis dokumentasi</h3><ul><li><b>Pole:</b> buat satu baris untuk setiap nomor dan kategori NEW/EXT. Nomor Pole dan ukuran fisik merupakan isian terpisah. Ukuran otomatis hanya nilai awal dan harus diperiksa sebelum digunakan. Jumlah foto per grup harus sesuai jumlah foto yang dipilih.</li><li><b>FDT:</b> jumlah foto dihitung otomatis dari foto yang diunggah dan berhasil diperiksa. Tidak perlu memasukkan jumlah secara manual.</li><li><b>FAT Line:</b> buat baris untuk setiap kode Line dan isi jumlah foto pada masing-masing Line.</li><li><b>Before Splitter:</b> tentukan prefix bila diperlukan. Penomoran sheet dilakukan otomatis. Caption tetap deskriptif; nilai Before Splitter dari Dokumen ATP tidak dipetakan ke caption.</li><li><b>After Splitter:</b> tentukan prefix dan masukkan caption satu per baris, impor TXT/CSV, atau pilih nilai Feeder/Subfeeder dari Dokumen ATP. Hanya nilai After Splitter yang digunakan; posisi kosong tetap dipertahankan.</li><li><b>OPM FAT:</b> buat setiap Line dan jumlah fotonya. Caption dapat dimasukkan manual, melalui TXT/CSV, atau diambil dari blok Distribution Dokumen ATP. Periksa Line dan urutan blok; blok kosong tetap dihitung dalam urutan sumber dan tidak menggeser pemetaan blok berikutnya.</li><li><b>Punchlist:</b> tambahkan jenis pekerjaan yang didokumentasikan dan periksa status/keterangan setiap foto.</li></ul></section>
+      <section><h3>D. Pemeriksaan dan penetapan foto</h3><ol><li>Tekan <b>Periksa foto</b> untuk setiap jenis dokumentasi yang aktif. Tunggu sampai seluruh pratinjau dan hasil pemeriksaan selesai dimuat.</li><li>Baca jumlah foto, status pemeriksaan foto, bagian yang perlu dilengkapi, atau berkas yang ditolak, nama file, dan pengelompokan yang disarankan. Saran otomatis bukan keputusan final.</li><li>Periksa thumbnail satu per satu atau gunakan pencarian dan pemilihan massal. Koreksi grup, kode, status, dan urutan sesuai kondisi sebenarnya.</li><li>Untuk Pole, pastikan kategori NEW/EXT dan nomor Pole benar. Untuk FAT Line, pastikan kode Line serta pasangan/status dokumentasinya tepat. Jangan mengandalkan urutan nama file saja jika nama tidak menjelaskan isinya.</li><li>Tekan <b>Simpan perubahan</b>. Generate tidak dapat dilanjutkan jika masih ada item yang perlu ditinjau, file ditolak, atau penetapan belum tersimpan.</li><li>Pastikan semua foto sumber telah terhitung. Jangan mengabaikan foto yang tidak dikenali atau sengaja membiarkannya tidak teralokasi.</li></ol></section>
+      <section><h3>E. Pemeriksaan sebelum Generate</h3><ol><li>Buka <b>Ringkasan pemeriksaan</b> untuk memeriksa identitas, jenis dokumentasi aktif, sumber foto, Dokumen ATP, dan mode kompresi.</li><li>Pastikan tidak ada pemeriksaan foto yang belum dijalankan, penetapan foto yang belum disimpan, atau peringatan yang belum ditindaklanjuti.</li><li>Isi nama file output.</li><li>Baca seluruh bagian <b>Pemberitahuan, Batasan Fungsi, dan Tanggung Jawab Pengguna</b>. Centang persetujuan setelah memahami isinya. Tombol Generate baru aktif setelah persetujuan dicentang.</li><li>Tekan Generate satu kali dan tunggu proses unggah serta pembuatan workbook selesai. Setelah berhasil, tombol Download akan muncul untuk menyimpan workbook. Periksa workbook menggunakan aplikasi spreadsheet setelah diunduh.</li></ol></section>
+      <section><h3>F. Pemeriksaan Workbook Dokumentasi setelah diunduh</h3><ol><li>Buka workbook di aplikasi spreadsheet yang akan digunakan. Pastikan file dapat dibuka tanpa pesan perbaikan atau kerusakan.</li><li>Periksa nama sheet, urutan sheet, identitas proyek, dan hubungan antar-sheet. Pastikan sheet template tersembunyi dan bukan lembar kerja untuk pengisian manual.</li><li>Periksa setiap foto: apakah sesuai sheet dan grupnya, urutannya benar, tidak tertukar, tidak terpotong, tidak terlalu kecil, dan tidak menutupi caption atau elemen template.</li><li>Periksa caption port terhadap Dokumen ATP: Feeder/Subfeeder After Splitter untuk jenis dokumentasi After Splitter dan Distribution untuk OPM FAT. Nilai Before Splitter tidak digunakan sebagai caption. Pastikan blok kosong tetap kosong dan nilai tidak bergeser ke port lain.</li><li>Periksa pasangan foto terbuka/tertutup jika jenis dokumentasi mensyaratkannya, jumlah foto, sheet tambahan, halaman kosong, area cetak, dan hasil print/PDF.</li><li>Jika ada ketidaksesuaian, kembali ke sumber atau koreksi konfigurasi, lalu generate ulang. Jangan memperbaiki hasil secara manual tanpa memastikan perubahan tidak merusak struktur workbook.</li></ol></section>
+      <section><h3>G. Jika proses gagal atau muncul peringatan</h3><ul><li><b>File ditolak:</b> periksa format, ZIP, file rusak, atau ukuran file. Foto yang hanya terindikasi duplikat tetap disimpan di inventaris dan hanya diberi peringatan; foto tidak dihapus otomatis.</li><li><b>Perlu ditinjau:</b> lakukan koreksi grup/status/urutan dan tekan Simpan perubahan.</li><li><b>Caption tidak ditemukan:</b> pastikan Dokumen ATP yang benar diunggah dan sheet sumbernya sesuai layout yang didukung; gunakan caption manual jika sumber tidak tersedia atau tidak dikenali.</li><li><b>Generate gagal:</b> baca pesan kesalahan, periksa koneksi dan sumber yang wajib, kemudian ulangi setelah masalah diselesaikan.</li><li><b>Workbook berhasil tetapi isinya salah:</b> status berhasil hanya menyatakan proses pembuatan file selesai. Perbaiki sumber/pemetaan dan lakukan generate ulang.</li></ul></section>
+      <p class="guide-warning"><b>Penyimpanan sementara:</b> foto dan sesi kerja disimpan di server selama 24 jam sejak aktivitas terakhir, dengan batas maksimum 72 jam. Sesi yang masih berlaku tidak dihapus diam-diam hanya karena ruang mulai menipis. Jika ruang tidak cukup, upload atau proses baru ditolak sementara dengan pemberitahuan; bebaskan ruang atau tunggu sesi kedaluwarsa. Unduh workbook dan simpan salinan sumber Anda sendiri.</p>
+    </div></dialog>
+    <dialog class="photo-lightbox" id="photoLightbox" aria-label="Pratinjau foto ukuran besar"><div class="photo-lightbox-head"><span id="photoLightboxCaption">Pratinjau foto</span><button type="button" class="button button-quiet" id="photoLightboxClose">Tutup ✕</button></div><img id="photoLightboxImage" alt="Pratinjau foto ukuran besar"></dialog>
+    <footer><span>WORKBOOK GENERATOR · Dokumentasi Lapangan</span><span>Periksa kembali hasil sebelum digunakan.</span></footer>
+  </main>
+</div>
+<script src="/static/app.js?rev=original-ui-workflow-collapse-20261227-1&layout=workflow-header-alignment-2&hotfix=beta-master-r2-progress-20261231-1&r3=artifact-preview-20261231-1&r4=followup-no-output-preview-download-gate-20270101-1"></script>
+</body>
+</html>
