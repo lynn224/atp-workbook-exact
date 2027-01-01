@@ -696,7 +696,7 @@ def _inventory_result_without_excluded(result: dict, excluded_paths: set[str]) -
 
 
 def _read_inventory_photo_bytes(metadata: dict, workdir: Path, source_path: str) -> tuple[bytes, str]:
-    rel = str(source_path or "").replace("\", "/")
+    rel = str(source_path or "").replace("\\", "/")
     if rel.startswith("/") or ".." in Path(rel).parts:
         raise HTTPException(400, "Path foto tidak valid")
     aliases = metadata.get("source_aliases", metadata.get("sources", []))
