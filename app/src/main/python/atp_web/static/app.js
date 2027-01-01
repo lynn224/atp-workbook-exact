@@ -362,7 +362,7 @@ async function runInventory(workflow,corrections={}){
  try{
   let response,data;
   if(inventoryResults[workflow]?.session_id){
-   setInventoryProgress(workflow,'Menyimpan koreksi dan memeriksa ulang inventaris',null,'Server sedang menerapkan perubahan kode, status, dan urutan foto.');response=await fetch(`/api/inventory/session/${inventoryResults[workflow].session_id}/corrections`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({corrections})});
+   setInventoryProgress(workflow,'Menyimpan koreksi dan memeriksa ulang inventaris',null,'Aplikasi sedang menerapkan perubahan kode, status, dan urutan foto.');response=await fetch(`/api/inventory/session/${inventoryResults[workflow].session_id}/corrections`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({corrections})});
   }else{
    const uploadIds=[];let doneBytes=0;const totalBytes=uploads.reduce((n,item)=>n+item.file.size,0);
    for(let i=0;i<uploads.length;i++){
@@ -372,7 +372,7 @@ async function runInventory(workflow,corrections={}){
    }
    const precompressedFiles=uploads.flatMap((item,index)=>{const prefix=`${String(index+1).padStart(5,'0')}_${item.file.name}`;return [...(item.precompressed?[`${workflow}::${prefix}`]:[]),...(item.precompressedPaths||[]).map(path=>`${workflow}::${prefix}/${path}`)];});
    const progressId=(crypto.randomUUID?crypto.randomUUID().replaceAll('-',''):[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join(''));
-   setInventoryProgress(workflow,'Mengekstrak ZIP dan memeriksa foto',null,'Server sedang membaca struktur arsip. Progres pemindaian akan diperbarui berdasarkan jumlah file yang benar-benar diperiksa.');
+   setInventoryProgress(workflow,'Mengekstrak ZIP dan memeriksa foto',null,'Aplikasi sedang membaca struktur arsip. Progres pemindaian akan diperbarui berdasarkan jumlah file yang benar-benar diperiksa.');
    const inventoryRequest=fetch('/api/inventory/preview-upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({workflow,upload_ids:uploadIds,corrections,precompressed_files:precompressedFiles,progress_id:progressId})});
    const inventoryPoll=setInterval(async()=>{try{const progressResponse=await fetch(`/api/inventory/progress/${progressId}`,{cache:'no-store'});if(progressResponse.ok){const progress=await progressResponse.json();setInventoryProgress(workflow,progress.stage_label||'Memeriksa inventaris',progress.percent,progress.message||'');if(progress.status==='completed'||progress.status==='failed')clearInterval(inventoryPoll);}}catch{}},400);
    response=await inventoryRequest;clearInterval(inventoryPoll);
@@ -504,7 +504,7 @@ async function init(){
  try{const auth=await nativeFetch('/api/auth/status').then(r=>r.json());if(auth.required){$('authPanel').hidden=false;if(!sessionStorage.getItem('wg_access_token')){$('healthText').textContent='Akses diperlukan';return;}}}catch(e){$('healthText').textContent='Layanan lokal tidak tersedia';return;}
  try{const [s,d]=await Promise.all([fetch('/api/config/schema'),fetch('/api/config/default')]);if(!s.ok||!d.ok)throw new Error('Konfigurasi aplikasi gagal dimuat');schema=await s.json();defaults=await d.json();renderConfig();restoreProjectDraft();}
  catch(e){status(e.message,'error');}
- try{const h=await fetch('/api/health');const j=await h.json();$('healthText').textContent='Server siap';}catch(e){$('healthText').textContent='Layanan lokal tidak tersedia';}
+ try{const h=await fetch('/api/health');const j=await h.json();$('healthText').textContent='Aplikasi siap';}catch(e){$('healthText').textContent='Layanan lokal tidak tersedia';}
  updatePreflight();
  await restoreInventorySessions();
 }
@@ -563,7 +563,11 @@ function renderAtpCaptionGroups(host,groups,headingText){
   item.append(button,detail);list.append(item);
  });
  if(!list.children.length){host.hidden=true;return;}
- const heading=document.createElement('div');heading.className='caption-source-heading';heading.textContent=headingText;host.append(heading,list);
+ const wrap=document.createElement('details');wrap.className='inventory-collapse';wrap.style.marginTop='8px';
+ const sum=document.createElement('summary');sum.style.cursor='pointer';sum.style.fontWeight='600';sum.style.fontSize='12px';sum.style.padding='8px 10px';
+ sum.textContent=`${headingText} (${list.children.length} blok terisi) · Ketuk untuk melihat`;
+ const body=document.createElement('div');body.style.marginTop='8px';body.append(list);
+ wrap.append(sum,body);host.append(wrap);
  host.hidden=false;
 }
 function renderOpmAtpSourcePreview(){
@@ -587,7 +591,7 @@ function renderDokumenAtpSummary(){
  const groups=buildAtpCaptionGroups(source,true,true);
  if(!groups.length){const empty=document.createElement('p');empty.textContent='Tidak ditemukan blok caption After Splitter atau OPM pada Dokumen ATP.';host.append(empty);}
  else{
-  const heading=document.createElement('div');heading.className='caption-source-heading';heading.textContent='Rincian caption per blok';host.append(heading);
+  
   const detailHost=document.createElement('div');detailHost.className='caption-source-detail-host';host.append(detailHost);
   renderAtpCaptionGroups(detailHost,groups,'Rincian port');
  }
@@ -684,13 +688,13 @@ $('projectForm').addEventListener('submit',e=>{
     else status('Workbook berhasil dibuat dan divalidasi. Tombol Download sudah tersedia untuk menyimpan file.','success');
     saveProjectDraft();
    }
-  else{const reader=new FileReader();reader.onload=()=>{$('progressLabel').textContent='Gagal · server tidak menyelesaikan proses';let msg=`HTTP ${xhr.status}: proses gagal.`;try{const j=JSON.parse(reader.result);const d=j.detail;msg=typeof d==='string'?d:(d?.message||JSON.stringify(d||j));}catch{if(reader.result)msg=String(reader.result).slice(0,1200);}status(msg,'error');};reader.readAsText(xhr.response);}
+  else{const reader=new FileReader();reader.onload=()=>{$('progressLabel').textContent='Gagal · aplikasi tidak menyelesaikan proses';let msg=`HTTP ${xhr.status}: proses gagal.`;try{const j=JSON.parse(reader.result);const d=j.detail;msg=typeof d==='string'?d:(d?.message||JSON.stringify(d||j));}catch{if(reader.result)msg=String(reader.result).slice(0,1200);}status(msg,'error');};reader.readAsText(xhr.response);}
  };
- xhr.onerror=()=>{clearInterval(pollTimer);btn.dataset.busy='0';syncGenerateConsent();$('progressLabel').textContent='Gagal · koneksi terputus';status('Koneksi terputus saat upload atau proses server. Progres tidak diselesaikan karena workbook belum diterima. Periksa koneksi dan log server.','error');};
+ xhr.onerror=()=>{clearInterval(pollTimer);btn.dataset.busy='0';syncGenerateConsent();$('progressLabel').textContent='Gagal · koneksi terputus';status('Koneksi terputus saat upload atau proses aplikasi. Progres tidak diselesaikan karena workbook belum diterima. Periksa koneksi dan log aplikasi.','error');};
  xhr.onloadend=()=>{};xhr.send(fd);
 });
 init();
 (function resumeJobProgress(){let jobId='';try{jobId=localStorage.getItem('wg_active_job_id')||'';}catch{}if(!/^[a-f0-9]{32}$/.test(jobId))return;const stopRef={done:false,resume:true,notFoundCount:0};let attempts=0;const timer=setInterval(async()=>{attempts++;await pollJobProgress(jobId,stopRef);if(stopRef.done||attempts>=900){clearInterval(timer);}},1000);})();
-// UI save flow: server response is authoritative; each successful save rerenders the gallery baseline.
+// UI save flow: aplikasi response is authoritative; each successful save rerenders the gallery baseline.
 // Legacy Pole action label retained for compatibility: "Konfirmasi grup & alokasikan foto".
 // Pole FIFO allocation guidance: Foto tanpa kode grup akan dialokasikan FIFO.

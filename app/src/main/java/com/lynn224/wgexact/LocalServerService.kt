@@ -87,7 +87,7 @@ class LocalServerService : Service() {
         }
         return builder
             .setContentTitle("ATP Workbook Generator aktif")
-            .setContentText("Layanan lokal aktif (tetap berjalan saat minimize / layar mati)")
+            .setContentText("Proses offline aktif (tetap berjalan saat minimize / layar mati)")
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentIntent(pendingIntent)
             .setOngoing(true)

@@ -103,7 +103,7 @@ class MainActivity : AppCompatActivity() {
             }
         })
 
-        webView.loadData("<h3>Menyalakan server lokal...</h3>", "text/html", "UTF-8")
+        webView.loadData("<h3>Menyiapkan aplikasi...</h3>", "text/html", "UTF-8")
 
         val svcIntent = Intent(this, LocalServerService::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -130,10 +130,10 @@ class MainActivity : AppCompatActivity() {
             }
             status.startsWith("ERROR:") -> {
                 val err = status.removePrefix("ERROR:").replace("<", "&lt;").replace(">", "&gt;")
-                webView.loadData("<h3>Server Python Gagal Start</h3><pre style='font-size:11px;white-space:pre-wrap;'>$err</pre>", "text/html", "UTF-8")
+                webView.loadData("<h3>Aplikasi Gagal Dimulai</h3><pre style='font-size:11px;white-space:pre-wrap;'>$err</pre>", "text/html", "UTF-8")
             }
             attempt < 40 -> handler.postDelayed({ pollServer(runner, url, attempt + 1) }, 500)
-            else -> webView.loadData("<h3>Timeout menunggu server di port 8765</h3>", "text/html", "UTF-8")
+            else -> webView.loadData("<h3>Waktu tunggu habis saat menyiapkan aplikasi</h3>", "text/html", "UTF-8")
         }
     }
 
