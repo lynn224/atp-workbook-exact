@@ -1174,6 +1174,16 @@ def _expand_and_order_inventory(engine: ATPService, workflow: str, raw_sources: 
         if len(before) != len(after):
             raise ValueError("Punchlist harus memiliki pasangan BEFORE dan AFTER yang seimbang sebelum generate.")
         ordered_items = [item for pair in zip(before, after) for item in pair]
+    _norm_pm = {k.replace("\\", "/"): v for k, v in path_map.items()}
+    _base_pm = {Path(k.replace("\\", "/")).name: v for k, v in path_map.items()}
+    for _it in ordered_items:
+        _rp = str(_it.get("relative_path") or "")
+        if _rp not in path_map:
+            _nrp = _rp.replace("\\", "/")
+            if _nrp in _norm_pm:
+                path_map[_rp] = _norm_pm[_nrp]
+            elif Path(_nrp).name in _base_pm:
+                path_map[_rp] = _base_pm[Path(_nrp).name]
     missing = [x["relative_path"] for x in ordered_items if x["relative_path"] not in path_map]
     if missing:
         raise ValueError("Sebagian foto inventaris tidak dapat dipetakan kembali ke file sumber: " + ", ".join(missing[:8]))

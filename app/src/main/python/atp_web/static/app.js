@@ -1,3 +1,15 @@
+function atpConfirm(message){
+ return new Promise(resolve=>{
+  const bg=document.createElement('div');
+  bg.className='atp-confirm-backdrop';
+  bg.innerHTML=`<div class="atp-confirm-box" role="dialog" aria-modal="true"><p>${esc(message)}</p><div class="atp-confirm-actions"><button type="button" class="button button-quiet" data-c-no>Batal</button><button type="button" class="button button-primary" data-c-yes>Hapus</button></div></div>`;
+  const close=val=>{bg.remove();resolve(val);};
+  bg.querySelector('[data-c-no]').addEventListener('click',()=>close(false));
+  bg.querySelector('[data-c-yes]').addEventListener('click',()=>close(true));
+  bg.addEventListener('click',e=>{if(e.target===bg)close(false);});
+  document.body.appendChild(bg);
+ });
+}
 const WORKFLOWS = [
   {id:'pole',name:'Pole',desc:'Kelompokkan foto berdasarkan nomor dan ukuran tiang.',spec:{groups:[],caption_mode:'YES',max_slots_per_sheet:8}},
   {id:'fdt',name:'FDT',desc:'Masukkan jumlah total foto FDT.',spec:{codes:['2'],photo_counts_by_code:{'2':0},max_slots_per_sheet:8}},
@@ -269,7 +281,7 @@ function renderInventory(workflow,result){
  if(workflow==='fat_line')syncFatQuotaFromInventory(result);if(workflow==='pole')syncPoleQuotaFromInventory(result);
  const selectAll=box.querySelector('[data-gallery-select-all]');
  selectAll?.addEventListener('change',()=>box.querySelectorAll('[data-gallery-select]').forEach(x=>x.checked=selectAll.checked));
- box.querySelectorAll('[data-photo-delete]').forEach(button=>button.addEventListener('click',async()=>{const card=button.closest('[data-inv-row]'),path=card?.dataset.invRow;if(!path||!inventoryResults[workflow]?.session_id)return;if(!confirm(`Hapus foto ${path} dari inventaris? File sumber asli tidak diubah.`))return;button.disabled=true;try{const response=await fetch(`/api/inventory/session/${inventoryResults[workflow].session_id}/photos/delete`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:[path]})});const data=await response.json();if(!response.ok)throw new Error(data.detail||'Penghapusan foto gagal.');inventoryResults[workflow]=data;inventoryCorrections[workflow]=data.corrections||{};renderInventory(workflow,data);updatePreflight();status(`Foto dihapus dari inventaris. ${data.total_photos} foto tersisa.`, 'success');}catch(error){status(error.message,'error');button.disabled=false;}}));
+ box.querySelectorAll('[data-photo-delete]').forEach(button=>button.addEventListener('click',async()=>{const card=button.closest('[data-inv-row]'),path=card?.dataset.invRow;if(!path||!inventoryResults[workflow]?.session_id)return;if(!(await atpConfirm(`Hapus foto ${path} dari inventaris? File sumber asli tidak diubah.`)))return;button.disabled=true;try{const response=await fetch(`/api/inventory/session/${inventoryResults[workflow].session_id}/photos/delete`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({paths:[path]})});const data=await response.json();if(!response.ok)throw new Error(data.detail||'Penghapusan foto gagal.');inventoryResults[workflow]=data;inventoryCorrections[workflow]=data.corrections||{};renderInventory(workflow,data);updatePreflight();status(`Foto dihapus dari inventaris. ${data.total_photos} foto tersisa.`, 'success');}catch(error){status(error.message,'error');button.disabled=false;}}));
  box.querySelectorAll('[data-photo-duplicate]').forEach(button=>button.addEventListener('click',async()=>{const card=button.closest('[data-inv-row]'),path=card?.dataset.invRow,target=card?.querySelector('[data-duplicate-target]')?.value,count=Number(card?.querySelector('[data-duplicate-count]')?.value||1);if(!path||!target){status('Pilih POLE tujuan duplikasi terlebih dahulu.','error');return;}button.disabled=true;try{const response=await fetch(`/api/inventory/session/${inventoryResults[workflow].session_id}/photos/duplicate`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path,target_group:target,count})});const data=await response.json();if(!response.ok)throw new Error(data.detail||'Duplikasi foto gagal.');inventoryResults[workflow]=data;inventoryCorrections[workflow]=data.corrections||{};renderInventory(workflow,data);updatePreflight();status(`${count} salinan foto dibuat dan dimasukkan ke POLE ${target}.`, 'success');}catch(error){status(error.message,'error');button.disabled=false;}}));
  box.querySelector('[data-gallery-search]')?.addEventListener('input',e=>{const q=e.target.value.toLowerCase();box.querySelectorAll('[data-inv-row]').forEach(card=>card.hidden=!card.textContent.toLowerCase().includes(q));});
  box.querySelector('[data-apply-bulk]')?.addEventListener('click',()=>{
