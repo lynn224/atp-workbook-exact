@@ -8,6 +8,10 @@ LAST_ERROR = None
 
 def _install_pydantic_v2_shim():
     import pydantic
+    if not hasattr(pydantic.BaseModel, "model_validate"):
+        pydantic.BaseModel.model_validate = classmethod(lambda cls, obj, *a, **kw: cls.parse_obj(obj))
+    if not hasattr(pydantic.BaseModel, "model_validate_json"):
+        pydantic.BaseModel.model_validate_json = classmethod(lambda cls, data, *a, **kw: cls.parse_raw(data))
 
     # 1. field_validator -> validator
     if not hasattr(pydantic, "field_validator"):
