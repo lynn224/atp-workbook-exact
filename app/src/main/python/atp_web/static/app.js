@@ -540,34 +540,63 @@ function buildAtpCaptionGroups(source, includeAfter=true, includeOpm=true){
 }
 function renderAtpCaptionGroups(host,groups,headingText){
  host.replaceChildren();
- const list=document.createElement('div');list.className='caption-source-groups';
- groups.forEach(group=>{
-  const filled=[];
+ const filledGroups=groups.map(group=>{
+  const ports=[];
   for(let port=0;port<8;port++){
    const rawVal=String(group.values[port]||'').trim();
-   if(rawVal)filled.push({port:port+1,val:rawVal});
+   if(rawVal)ports.push({port:port+1,val:rawVal});
   }
-  if(!filled.length)return;
-  const item=document.createElement('section');item.className='caption-source-group';
-  const button=document.createElement('button');button.type='button';button.className='caption-source-toggle';button.setAttribute('aria-expanded','false');button.textContent=`${group.name} · ${filled.length} port terisi · Tampilkan rincian`;
-  const detail=document.createElement('div');detail.className='caption-source-detail';detail.hidden=true;
-  const rows=document.createElement('div');rows.className='caption-source-ports';
-  filled.forEach(f=>{
-   const row=document.createElement('div');row.className='caption-source-port';
-   const label=document.createElement('span');label.textContent=`PORT ${String(f.port).padStart(2,'0')}`;
-   const value=document.createElement('span');value.textContent=f.val;
-   row.append(label,value);rows.append(row);
-  });
-  detail.append(rows);
-  button.addEventListener('click',()=>{const open=detail.hidden;detail.hidden=!open;button.setAttribute('aria-expanded',String(open));button.textContent=`${group.name} · ${filled.length} port terisi · ${open?'Sembunyikan rincian':'Tampilkan rincian'}`;});
-  item.append(button,detail);list.append(item);
+  return {name:group.name,ports};
+ }).filter(g=>g.ports.length>0);
+ if(!filledGroups.length){host.hidden=true;return;}
+ const box=document.createElement('div');
+ box.className='subpanel';
+ box.style.marginTop='10px';
+ box.style.background='#fcfdfb';
+ const head=document.createElement('div');
+ head.className='subpanel-head';
+ head.style.marginBottom='8px';
+ head.innerHTML=`<b>${esc(headingText)}</b><small>${filledGroups.length} blok terisi</small>`;
+ const select=document.createElement('select');
+ select.style.width='100%';
+ select.style.padding='8px 10px';
+ select.style.fontSize='11px';
+ select.style.border='1px solid #d9e2d7';
+ select.style.borderRadius='8px';
+ select.style.background='#fff';
+ filledGroups.forEach((g,idx)=>{
+  const opt=document.createElement('option');
+  opt.value=String(idx);
+  opt.textContent=`${g.name} (${g.ports.length} port terisi)`;
+  select.append(opt);
  });
- if(!list.children.length){host.hidden=true;return;}
- const wrap=document.createElement('details');wrap.className='inventory-collapse';wrap.style.marginTop='8px';
- const sum=document.createElement('summary');sum.style.cursor='pointer';sum.style.fontWeight='600';sum.style.fontSize='12px';sum.style.padding='8px 10px';
- sum.textContent=`${headingText} (${list.children.length} blok terisi) · Ketuk untuk melihat`;
- const body=document.createElement('div');body.style.marginTop='8px';body.append(list);
- wrap.append(sum,body);host.append(wrap);
+ const grid=document.createElement('div');
+ grid.style.display='grid';
+ grid.style.gridTemplateColumns='repeat(2,minmax(0,1fr))';
+ grid.style.gap='6px';
+ grid.style.marginTop='8px';
+ const showGroup=idx=>{
+  grid.replaceChildren();
+  const g=filledGroups[idx]||filledGroups[0];
+  g.ports.forEach(f=>{
+   const cell=document.createElement('div');
+   cell.style.display='flex';
+   cell.style.justifyContent='space-between';
+   cell.style.alignItems='center';
+   cell.style.gap='6px';
+   cell.style.padding='6px 8px';
+   cell.style.background='#f8faf7';
+   cell.style.border='1px solid #e5ebe3';
+   cell.style.borderRadius='7px';
+   cell.style.fontSize='10px';
+   cell.innerHTML=`<span style="color:#657467;font-weight:700">P${String(f.port).padStart(2,'0')}</span><span style="font-weight:600;color:#273529">${esc(f.val)}</span>`;
+   grid.append(cell);
+  });
+ };
+ select.addEventListener('change',()=>showGroup(Number(select.value)||0));
+ showGroup(0);
+ box.append(head,select,grid);
+ host.append(box);
  host.hidden=false;
 }
 function renderOpmAtpSourcePreview(){
@@ -582,18 +611,26 @@ function renderDokumenAtpSummary(){
  const feeder=source.feeder||{},distribution=source.distribution||{},blocks=distribution.blocks||{};
  const lines=Object.keys(blocks),blockCount=lines.reduce((n,code)=>n+(blocks[code]||[]).length,0);
  const emptyCount=lines.reduce((n,code)=>n+(blocks[code]||[]).filter(block=>block.empty).length,0);
- const summary=document.createElement('div');summary.className='caption-source-summary-meta';
- const feederMeta=document.createElement('p');feederMeta.textContent=`Feeder/Subfeeder: ${feeder.populated_count??0}/${feeder.count??0} posisi After Splitter terisi dari ${feeder.source_sheets?.length||0} sheet.`;summary.append(feederMeta);
- const beforeMeta=document.createElement('p');beforeMeta.textContent=`Before Splitter: ${feeder.before_populated_count??0} nilai ditemukan untuk pemeriksaan sumber saja; tidak dimasukkan ke caption Before Splitter.`;summary.append(beforeMeta);
- const opmMeta=document.createElement('p');opmMeta.textContent=`Distribution: ${blockCount} blok OPM ditemukan, ${emptyCount} blok kosong.`;summary.append(opmMeta);
- const warnings=[...(feeder.warnings||[]),...(distribution.warnings||[])];if(warnings.length){const note=document.createElement('small');note.textContent=warnings.join(' · ');summary.append(note);}
- host.replaceChildren(summary);
+ const filledBlocks=Math.max(0,blockCount-emptyCount);
+ const warnings=[...(feeder.warnings||[]),...(distribution.warnings||[])];
+ host.replaceChildren();
+ const box=document.createElement('div');
+ box.className='subpanel';
+ box.style.marginTop='10px';
+ box.style.background='#fcfdfb';
+ box.innerHTML=`<div class="subpanel-head" style="margin-bottom:6px"><b>Ringkasan Dokumen ATP</b><small>${feeder.source_sheets?.length||0} sheet terbaca</small></div>`
+  + `<div class="file-info" style="margin-top:0;color:#415043">`
+  + `<div>• <b>After Splitter:</b> ${feeder.populated_count??0}/${feeder.count??0} posisi terisi</div>`
+  + `<div>• <b>Before Splitter:</b> ${feeder.before_populated_count??0} nilai terdeteksi (tidak masuk caption)</div>`
+  + `<div>• <b>OPM FAT:</b> ${filledBlocks} blok terisi dari ${blockCount} blok (${emptyCount} blok kosong)</div>`
+  + (warnings.length?`<div style="margin-top:6px;color:#9a5b13">Catatan: ${esc(warnings.join(' · '))}</div>`:'')
+  + `</div>`;
+ host.append(box);
  const groups=buildAtpCaptionGroups(source,true,true);
- if(!groups.length){const empty=document.createElement('p');empty.textContent='Tidak ditemukan blok caption After Splitter atau OPM pada Dokumen ATP.';host.append(empty);}
- else{
-  
-  const detailHost=document.createElement('div');detailHost.className='caption-source-detail-host';host.append(detailHost);
-  renderAtpCaptionGroups(detailHost,groups,'Rincian port');
+ if(groups.length){
+  const detailHost=document.createElement('div');
+  host.append(detailHost);
+  renderAtpCaptionGroups(detailHost,groups,'Rincian port terdeteksi');
  }
  host.hidden=false;
 }
@@ -610,7 +647,6 @@ $('inspectDokumenAtp').addEventListener('click',async()=>{
   const fd=new FormData();fd.append('file',file,file.name);const r=await fetch('/api/captions/dokumen-atp/inspect',{method:'POST',body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Dokumen ATP gagal dibaca');dokumenAtpInspection=j;renderOpmAtpSourcePreview();renderDokumenAtpSummary();
   const feeder=j.feeder,dist=j.distribution;const lines=Object.keys(dist.blocks||{});const blockCount=lines.reduce((n,code)=>n+(dist.blocks[code]||[]).length,0);const emptyBlockCount=lines.reduce((n,code)=>n+(dist.blocks[code]||[]).filter(b=>b.empty).length,0);
   $('dokumenAtpStatus').textContent=`Sumber terbaca: ${feeder.count} posisi Feeder/Subfeeder dari ${feeder.source_sheets.length} sheet; ${blockCount} blok Distribution ditemukan (${emptyBlockCount} blok kosong); ${dist.empty_lines.length} Line seluruhnya kosong.`;
-  if(feeder.captions?.length&&$('after-captions'))$('after-captions').value=feeder.captions.join('\\n');
   status('Dokumen ATP berhasil diperiksa. Pilih sumber Dokumen ATP pada jenis dokumentasi yang memerlukannya.','success');
  }catch(err){dokumenAtpInspection=null;renderDokumenAtpSummary();$('dokumenAtpStatus').textContent=err.message;status(err.message,'error');}
  finally{button.disabled=false;button.textContent='Periksa sumber port';}
