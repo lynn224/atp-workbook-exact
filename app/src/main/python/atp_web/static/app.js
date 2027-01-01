@@ -501,10 +501,10 @@ function renderConfigDefaults(){if(!defaults)return;renderConfig();}
 async function init(){
  renderWorkflows();
  try{const catalog=await fetch('/api/template/catalog');if(catalog.ok){const data=await catalog.json();defaultPoleTemplateOptions=data.pole_templates;}}catch(e){}
- try{const auth=await nativeFetch('/api/auth/status').then(r=>r.json());if(auth.required){$('authPanel').hidden=false;if(!sessionStorage.getItem('wg_access_token')){$('healthText').textContent='Akses diperlukan';return;}}}catch(e){$('healthText').textContent='Server tidak tersedia';return;}
- try{const [s,d]=await Promise.all([fetch('/api/config/schema'),fetch('/api/config/default')]);if(!s.ok||!d.ok)throw new Error('Konfigurasi server gagal dimuat');schema=await s.json();defaults=await d.json();renderConfig();restoreProjectDraft();}
+ try{const auth=await nativeFetch('/api/auth/status').then(r=>r.json());if(auth.required){$('authPanel').hidden=false;if(!sessionStorage.getItem('wg_access_token')){$('healthText').textContent='Akses diperlukan';return;}}}catch(e){$('healthText').textContent='Layanan lokal tidak tersedia';return;}
+ try{const [s,d]=await Promise.all([fetch('/api/config/schema'),fetch('/api/config/default')]);if(!s.ok||!d.ok)throw new Error('Konfigurasi aplikasi gagal dimuat');schema=await s.json();defaults=await d.json();renderConfig();restoreProjectDraft();}
  catch(e){status(e.message,'error');}
- try{const h=await fetch('/api/health');const j=await h.json();$('healthText').textContent='Server siap';}catch(e){$('healthText').textContent='Server tidak tersedia';}
+ try{const h=await fetch('/api/health');const j=await h.json();$('healthText').textContent='Server siap';}catch(e){$('healthText').textContent='Layanan lokal tidak tersedia';}
  updatePreflight();
  await restoreInventorySessions();
 }
@@ -549,13 +549,14 @@ function renderAtpCaptionGroups(host,groups,headingText){
   const detail=document.createElement('div');detail.className='caption-source-detail';detail.hidden=true;
   const rows=document.createElement('div');rows.className='caption-source-ports';
   for(let port=0;port<8;port++){
+   const rawVal=String(group.values[port]||'').trim();if(!rawVal)continue;
    const row=document.createElement('div');row.className='caption-source-port';
    const label=document.createElement('span');label.textContent=`PORT ${String(port+1).padStart(2,'0')}`;
-   const value=document.createElement('span');value.textContent=group.values[port]||'—';
+   const value=document.createElement('span');value.textContent=rawVal;
    row.append(label,value);rows.append(row);
   }
   detail.append(rows);
-  button.addEventListener('click',()=>{const open=detail.hidden;detail.hidden=!open;button.setAttribute('aria-expanded',String(open));button.textContent=`${group.name} · 8 port · ${open?'Sembunyikan rincian':'Tampilkan rincian'}`;});
+  if(!rows.children.length){button.hidden=true;detail.hidden=true;}else{button.textContent=`${group.name} · ${rows.children.length} port terisi · Tampilkan rincian`;}button.addEventListener('click',()=>{const open=detail.hidden;detail.hidden=!open;button.setAttribute('aria-expanded',String(open));button.textContent=`${group.name} · ${rows.children.length} port terisi · ${open?'Sembunyikan rincian':'Tampilkan rincian'}`;});
   item.append(button,detail);list.append(item);
  });
  host.append(list);host.hidden=false;
@@ -628,7 +629,7 @@ function resetWorkflowProgress(activeWorkflows=[]){
  const states={};for(const workflow of WORKFLOWS){states[workflow.id]=active.has(workflow.id)?{status:'queued',stage_id:'queued',stage_label:'Menunggu giliran',percent:null,message:'Menunggu giliran'}:{status:'not_used',stage_id:'not_used',stage_label:'Tidak digunakan',percent:null,message:'Workflow ini tidak diproses pada Generate ini.'};}
  renderWorkflowProgress(states);
 }
-async function pollJobProgress(jobId,stopRef){const accessToken=sessionStorage.getItem('wg_access_token');try{const response=await fetch(`/api/jobs/${jobId}/status`,{headers:accessToken?{Authorization:`Bearer ${accessToken}`}:{},cache:'no-store'});if(response.ok){const state=await response.json();stopRef.notFoundCount=0;if(Number.isFinite(state.sequence)&&state.sequence<(stopRef.lastSequence||0))return;stopRef.lastSequence=Number.isFinite(state.sequence)?state.sequence:(stopRef.lastSequence||0);renderWorkflowProgress(state.workflows||{});if($('progressWrap')&&!$('progressWrap').hidden){const value=state.status==='completed'?100:(Number.isFinite(state.percent)?Math.min(99,state.percent):null);if(value!==null){$('progressPct').textContent=`${value}%`;$('progressBar').style.width=`${value}%`;}else{$('progressPct').textContent='—';$('progressBar').style.width='0%';}$('progressLabel').textContent=state.stage_label||'Memproses workbook';$('progressOperation').textContent=state.current_operation||state.message||'Menunggu pembaruan proses dari server.';}if(state.status==='failed')status(state.error_message||state.message||'Proses gagal.','error');if(state.status==='completed'||state.status==='failed'){stopRef.done=true;try{localStorage.removeItem('wg_active_job_id');}catch{}}}else if(response.status===410||(response.status===404&&stopRef.resume&&(stopRef.notFoundCount=(stopRef.notFoundCount||0)+1)>=30)){stopRef.done=true;try{localStorage.removeItem('wg_active_job_id');}catch{}}}catch{}}
+async function pollJobProgress(jobId,stopRef){const accessToken=sessionStorage.getItem('wg_access_token');try{const response=await fetch(`/api/jobs/${jobId}/status`,{headers:accessToken?{Authorization:`Bearer ${accessToken}`}:{},cache:'no-store'});if(response.ok){const state=await response.json();stopRef.notFoundCount=0;if(Number.isFinite(state.sequence)&&state.sequence<(stopRef.lastSequence||0))return;stopRef.lastSequence=Number.isFinite(state.sequence)?state.sequence:(stopRef.lastSequence||0);renderWorkflowProgress(state.workflows||{});if($('progressWrap')&&!$('progressWrap').hidden){const value=state.status==='completed'?100:(Number.isFinite(state.percent)?Math.min(99,state.percent):null);if(value!==null){$('progressPct').textContent=`${value}%`;$('progressBar').style.width=`${value}%`;}else{$('progressPct').textContent='—';$('progressBar').style.width='0%';}$('progressLabel').textContent=state.stage_label||'Memproses workbook';$('progressOperation').textContent=state.current_operation||state.message||'Menunggu pembaruan proses lokal.';}if(state.status==='failed')status(state.error_message||state.message||'Proses gagal.','error');if(state.status==='completed'||state.status==='failed'){stopRef.done=true;try{localStorage.removeItem('wg_active_job_id');}catch{}}}else if(response.status===410||(response.status===404&&stopRef.resume&&(stopRef.notFoundCount=(stopRef.notFoundCount||0)+1)>=30)){stopRef.done=true;try{localStorage.removeItem('wg_active_job_id');}catch{}}}catch{}}
 
 
 let currentOutputJob=null;

@@ -53,7 +53,10 @@ def _image_bytes(path: str, max_pixel: int, quality: int):
     import io
     p = Path(path)
     with Image.open(p) as original:
-        oriented = ImageOps.exif_transpose(original)
+        try:
+            oriented = ImageOps.exif_transpose(original)
+        except Exception:
+            oriented = original
         try:
             converted = oriented.convert('RGB' if oriented.mode not in ('RGBA', 'LA') else 'RGBA')
             try:

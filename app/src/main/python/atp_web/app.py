@@ -16,6 +16,25 @@ APP_VERSION = "0.4.11-beta2"
 MAX_UPLOAD_BYTES = int(os.getenv("ATP_WEB_MAX_UPLOAD_BYTES", str(2 * 1024**3)))
 MAX_FILES = int(os.getenv("ATP_WEB_MAX_FILES", "5000"))
 JOB_ROOT = Path(os.getenv("ATP_WEB_JOB_DIR", "data/jobs")).resolve()
+
+def _cleanup_stale_jobs_on_startup(max_age_seconds: int = 7200) -> None:
+    try:
+        if not JOB_ROOT.exists():
+            return
+        now = time.time()
+        for child in JOB_ROOT.iterdir():
+            try:
+                if now - child.stat().st_mtime > max_age_seconds:
+                    if child.is_dir():
+                        shutil.rmtree(child, ignore_errors=True)
+                    else:
+                        child.unlink(missing_ok=True)
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+_cleanup_stale_jobs_on_startup()
 JOB_ROOT.mkdir(parents=True, exist_ok=True)
 MAX_CONCURRENT_JOBS = max(1, int(os.getenv("ATP_WEB_MAX_CONCURRENT_JOBS", "1")))
 JOB_SEMAPHORE = asyncio.Semaphore(MAX_CONCURRENT_JOBS)

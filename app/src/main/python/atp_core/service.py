@@ -357,7 +357,10 @@ class ATPService:
                         continue
                     try:
                         with Image.open(photo.path) as source_image:
-                            preview = ImageOps.exif_transpose(source_image).convert("RGB")
+                            try:
+                                preview = ImageOps.exif_transpose(source_image).convert("RGB")
+                            except Exception:
+                                preview = source_image.convert("RGB")
                             preview.thumbnail((240, 180))
                             buffer = io.BytesIO()
                             preview.save(buffer, format="JPEG", quality=68, optimize=True)
