@@ -81,7 +81,7 @@ class MainActivity : AppCompatActivity() {
             Python.start(AndroidPlatform(this))
         }
         val runner = Python.getInstance().getModule("android_runner")
-        val url = runner.callAttr("start_server", 8765).toString()
+        val url = runner.callAttr("start_server", 8765, filesDir.absolutePath).toString()
 
         pollServer(runner, url, 0)
     }

@@ -66,7 +66,17 @@ def is_port_open(port):
     except OSError:
         return False
 
-def start_server(port=8765):
+def start_server(port=8765, data_dir=None):
+    import os
+    if data_dir:
+        jobs_dir = os.path.join(data_dir, "data", "jobs")
+        tmp_dir = os.path.join(data_dir, "tmp")
+        os.makedirs(jobs_dir, exist_ok=True)
+        os.makedirs(tmp_dir, exist_ok=True)
+        os.environ["ATP_WEB_JOB_DIR"] = jobs_dir
+        os.environ["TMPDIR"] = tmp_dir
+        os.environ["HOME"] = data_dir
+        os.chdir(data_dir)
     global LAST_ERROR
     LAST_ERROR = None
 
