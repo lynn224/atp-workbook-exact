@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.webkit.DownloadListener
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -12,6 +14,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import com.chaquo.python.PyObject
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 
@@ -19,6 +22,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private val handler = Handler(Looper.getMainLooper())
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -40,13 +44,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (!Python.isStarted()) {
-            Python.start(AndroidPlatform(this))
-        }
-
-        val py = Python.getInstance()
-        val url = py.getModule("android_runner").callAttr("start_server", 8765).toString()
-
         webView = WebView(this)
         setContentView(webView)
 
@@ -57,7 +54,6 @@ class MainActivity : AppCompatActivity() {
             allowContentAccess = true
             cacheMode = WebSettings.LOAD_DEFAULT
         }
-
         webView.webViewClient = WebViewClient()
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -75,20 +71,35 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
-
         webView.setDownloadListener(DownloadListener { dlUrl, _, _, _, _ ->
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dlUrl)))
         })
 
-        // Beri jeda singkat agar server lokal siap sebelum load pertama
-        webView.postDelayed({ webView.loadUrl(url) }, 1200)
+        webView.loadData("<h3>Menyalakan server lokal...</h3>", "text/html", "UTF-8")
+
+        if (!Python.isStarted()) {
+            Python.start(AndroidPlatform(this))
+        }
+        val runner = Python.getInstance().getModule("android_runner")
+        val url = runner.callAttr("start_server", 8765).toString()
+
+        pollServer(runner, url, 0)
+    }
+
+    private fun pollServer(runner: PyObject, url: String, attempt: Int) {
+        val status = runner.callAttr("get_status", 8765).toString()
+        when {
+            status == "READY" -> webView.loadUrl(url)
+            status.startsWith("ERROR:") -> {
+                val err = status.removePrefix("ERROR:").replace("<", "&lt;").replace(">", "&gt;")
+                webView.loadData("<h3>Server Python Gagal Start</h3><pre style='font-size:11px;white-space:pre-wrap;'>$err</pre>", "text/html", "UTF-8")
+            }
+            attempt < 40 -> handler.postDelayed({ pollServer(runner, url, attempt + 1) }, 500)
+            else -> webView.loadData("<h3>Timeout menunggu server di port 8765</h3>", "text/html", "UTF-8")
+        }
     }
 
     override fun onBackPressed() {
-        if (webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
+        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
     }
 }

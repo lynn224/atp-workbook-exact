@@ -27,7 +27,7 @@ def start_server(port=8765):
             elif hasattr(web_mod, "create_app"):
                 asgi_app = web_mod.create_app()
             else:
-                LAST_ERROR = f"Tidak menemukan 'app' atau 'create_app' di atp_web.app"
+                LAST_ERROR = "Tidak menemukan 'app' atau 'create_app' di atp_web.app"
                 return
 
             uvicorn.run(asgi_app, host="127.0.0.1", port=port, log_level="warning")
