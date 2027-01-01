@@ -4,6 +4,33 @@ from .models import EngineConfig, EngineResult, PhotoAsset, Plan, Finding
 from .ingest import scan_photo_paths
 from .audit import validate_ooxml
 
+
+def _safe_exif_transpose(img):
+    from PIL import Image, ImageOps
+    try:
+        return ImageOps.exif_transpose(img)
+    except Exception:
+        try:
+            exif = img.getexif()
+            orientation = exif.get(274) if exif else None
+            if orientation == 2:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            elif orientation == 3:
+                return img.transpose(Image.Transpose.ROTATE_180)
+            elif orientation == 4:
+                return img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            elif orientation == 5:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_90)
+            elif orientation == 6:
+                return img.transpose(Image.Transpose.ROTATE_270)
+            elif orientation == 7:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_270)
+            elif orientation == 8:
+                return img.transpose(Image.Transpose.ROTATE_90)
+        except Exception:
+            pass
+        return img
+
 def _validate_identity_anchor_output(workbook_path, anchor_name, target_sheets, identity_values, cell_map, template_name):
     """Validate one value-bearing anchor and formula references on every other generated sheet."""
     from openpyxl import load_workbook
@@ -349,31 +376,6 @@ class ATPService:
                 # server filesystem paths or requiring a second image-serving endpoint.
                 import base64, io
                 from PIL import Image, ImageOps
-
-def _safe_exif_transpose(img):
-    try:
-        return ImageOps.exif_transpose(img)
-    except Exception:
-        try:
-            exif = img.getexif()
-            orientation = exif.get(274) if exif else None
-            if orientation == 2:
-                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-            elif orientation == 3:
-                return img.transpose(Image.Transpose.ROTATE_180)
-            elif orientation == 4:
-                return img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-            elif orientation == 5:
-                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_90)
-            elif orientation == 6:
-                return img.transpose(Image.Transpose.ROTATE_270)
-            elif orientation == 7:
-                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_270)
-            elif orientation == 8:
-                return img.transpose(Image.Transpose.ROTATE_90)
-        except Exception:
-            pass
-        return img
 
                 photos_by_relative = {photo.relative_path: photo for photo in photos}
                 for item in inventory.get("items", []):
