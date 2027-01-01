@@ -4,16 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#17251d">
-  <title>WORKBOOK GENERATOR — Dokumentasi lapangan</title>
+  <title>Workbook Generator — Dokumentasi lapangan</title>
+  <link rel="icon" type="image/png" href="/static/logo.png">
   <link rel="stylesheet" href="/static/style.css?v=20270104">
 </head>
 <body>
 <div class="app-shell">
   <header class="topbar">
-    <a class="brand" href="/" aria-label="WORKBOOK GENERATOR">
-      <span class="brand-mark">WG</span>
-      <span><strong>WORKBOOK GENERATOR</strong><small>Dokumentasi lapangan.</small></span>
-    </a>
+    <div class="brand" aria-label="Workbook Generator">
+      <span class="brand-mark"><img src="/static/logo.png" alt="Logo" style="width:100%;height:100%;object-fit:contain;border-radius:inherit;display:block"></span>
+      <span><strong>Workbook Generator</strong><small>Dokumentasi lapangan.</small></span>
+    </div>
     <div class="top-meta"><button type="button" class="button button-quiet guide-trigger" id="guideOpen">Panduan Penggunaan</button></div>
   </header>
   
@@ -89,7 +90,7 @@
     </form>
     <section class="output-actions" id="outputActions" hidden aria-live="polite">
       <div><b>Workbook berhasil dibuat</b><small id="outputArtifactInfo">Tersimpan sementara di perangkat.</small></div>
-      <div class="output-action-buttons"><button class="button button-primary" type="button" id="outputDownloadBtn">Download</button></div>
+      <div class="output-action-buttons"><button class="button button-primary" type="button" id="outputDownloadBtn">Download</button><button class="button button-quiet" type="button" id="newDocumentBtn">Buat dokumen baru</button></div>
     </section>
     <dialog class="guide-dialog" id="guidePanel" aria-labelledby="guideTitle"><div class="guide-dialog-head"><div><span class="eyebrow">PUSAT BANTUAN</span><h2 id="guideTitle">Panduan Penggunaan</h2><p>Petunjuk ringkas penggunaan WORKBOOK GENERATOR.</p></div><button type="button" class="button button-quiet guide-close" id="guideClose" aria-label="Tutup panduan">Tutup ✕</button></div><div class="guide-dialog-body">
       <section><h3>A. Persiapan proyek</h3><ol><li>Isi <b>Region, OLT Name, Cluster Name, dan Cluster ID</b>. Keempatnya wajib karena digunakan sebagai identitas workbook. Pastikan ejaan dan ID sama dengan dokumen proyek.</li><li>Isi <b>Nama file output</b> di bagian Pemeriksaan akhir &amp; pembuatan workbook. Nama ini digunakan sebagai nama berkas workbook hasil. Ekstensi <code>.xlsx</code> ditambahkan otomatis jika belum ditulis.</li><li>Gunakan template bawaan jika tidak ada template proyek khusus. Jika mengunggah Workbook Template, gunakan file <code>.xlsx</code> yang kompatibel. File <code>.xlsm</code> dan pelestarian macro belum didukung.</li><li>Dokumen ATP memuat sumber data <b>Feeder/Subfeeder</b> dan <b>Distribution</b>. Unggah berkas <code>.xlsx</code>, tekan <b>Periksa sumber port</b>, lalu periksa ringkasan dan peringatannya.</li><li>Nilai <b>Feeder/Subfeeder After Splitter</b> dapat digunakan sebagai caption jenis dokumentasi After Splitter. Nilai <b>Before Splitter tidak dimasukkan ke caption</b> dan hanya ditampilkan dalam pemeriksaan sumber. Jenis dokumentasi Before Splitter tetap menggunakan caption deskriptif dari template.</li><li>Data <b>Distribution</b> digunakan sebagai sumber caption untuk jenis dokumentasi OPM FAT jika opsi Dokumen ATP dipilih. Periksa Line, jumlah blok, blok kosong, dan urutan port sebelum generate.</li></ol></section>

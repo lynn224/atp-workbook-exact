@@ -1,4 +1,4 @@
-package com.lynn224.wgexact
+package com.an.wgexact
 
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -82,7 +82,21 @@ class MainActivity : AppCompatActivity() {
         }
         webView.setDownloadListener(DownloadListener { dlUrl, userAgent, contentDisposition, mimetype, _ ->
             try {
-                val filename = URLUtil.guessFileName(dlUrl, contentDisposition, mimetype)
+                val filename = run {
+                    var parsed: String? = null
+                    if (!contentDisposition.isNullOrBlank()) {
+                        val utf8 = Regex("filename\\*\\s*=\\s*(?:UTF-8''|utf-8'')([^;]+)").find(contentDisposition)
+                        val plain = Regex("filename\\s*=\\s*\"?([^\";]+)\"?").find(contentDisposition)
+                        parsed = when {
+                            utf8 != null -> try { java.net.URLDecoder.decode(utf8.groupValues[1].trim(), "UTF-8") } catch (_: Exception) { utf8.groupValues[1].trim() }
+                            plain != null -> plain.groupValues[1].trim()
+                            else -> null
+                        }
+                    }
+                    val clean = parsed?.replace(Regex("[\\\\/:*?\"<>|]"), "_")?.trim().orEmpty()
+                    if (clean.isNotEmpty() && clean != "download") clean
+                    else URLUtil.guessFileName(dlUrl, contentDisposition, mimetype)
+                }
                 if (dlUrl.startsWith("http://") || dlUrl.startsWith("https://")) {
                     val req = DownloadManager.Request(Uri.parse(dlUrl)).apply {
                         setMimeType(mimetype)

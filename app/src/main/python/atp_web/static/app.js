@@ -733,3 +733,16 @@ init();
 // UI save flow: aplikasi response is authoritative; each successful save rerenders the gallery baseline.
 // Legacy Pole action label retained for compatibility: "Konfirmasi grup & alokasikan foto".
 // Pole FIFO allocation guidance: Foto tanpa kode grup akan dialokasikan FIFO.
+
+$('newDocumentBtn')?.addEventListener('click',()=>{
+ const busy=$('generateBtn')?.dataset.busy==='1';
+ const msg=busy?'Proses masih berjalan. Yakin ingin memulai dokumen baru?':'Bersihkan formulir dan mulai dokumen baru?';
+ if(!confirm(msg))return;
+ try{
+  localStorage.removeItem('wg_active_job_id');
+  localStorage.removeItem('wg_output_job');
+  localStorage.removeItem('wg_project_draft');
+  localStorage.removeItem('wg_inventory_sessions');
+ }catch{}
+ location.reload();
+});

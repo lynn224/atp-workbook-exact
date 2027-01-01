@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.lynn224.wgexact"
+    namespace = "com.an.wgexact"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.lynn224.wgexact"
+        applicationId = "com.an.wgexact"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
-        versionName = "0.4.11-exact"
+        versionName = "1.0.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

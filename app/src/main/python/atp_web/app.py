@@ -17,6 +17,33 @@ MAX_UPLOAD_BYTES = int(os.getenv("ATP_WEB_MAX_UPLOAD_BYTES", str(2 * 1024**3)))
 MAX_FILES = int(os.getenv("ATP_WEB_MAX_FILES", "5000"))
 JOB_ROOT = Path(os.getenv("ATP_WEB_JOB_DIR", "data/jobs")).resolve()
 
+
+def _safe_exif_transpose(img):
+    from PIL import Image, ImageOps
+    try:
+        return ImageOps.exif_transpose(img)
+    except Exception:
+        try:
+            exif = img.getexif()
+            orientation = exif.get(274) if exif else None
+            if orientation == 2:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            elif orientation == 3:
+                return img.transpose(Image.Transpose.ROTATE_180)
+            elif orientation == 4:
+                return img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            elif orientation == 5:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_90)
+            elif orientation == 6:
+                return img.transpose(Image.Transpose.ROTATE_270)
+            elif orientation == 7:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_270)
+            elif orientation == 8:
+                return img.transpose(Image.Transpose.ROTATE_90)
+        except Exception:
+            pass
+        return img
+
 def _cleanup_stale_jobs_on_startup(max_age_seconds: int = 7200) -> None:
     try:
         if not JOB_ROOT.exists():
@@ -600,7 +627,7 @@ def inventory_session_photo(session_id: str, path: str, variant: str = "original
             import io
             try:
                 with Image.open(source_path) as im:
-                    im=ImageOps.exif_transpose(im).convert("RGB"); im.thumbnail((240,180)); out=io.BytesIO(); im.save(out,"JPEG",quality=70,optimize=True); source_bytes=out.getvalue(); media="image/jpeg"
+                    im=_safe_exif_transpose(im).convert("RGB"); im.thumbnail((240,180)); out=io.BytesIO(); im.save(out,"JPEG",quality=70,optimize=True); source_bytes=out.getvalue(); media="image/jpeg"
             except Exception: raise HTTPException(415,"Foto tidak dapat ditampilkan")
         else: return FileResponse(source_path,media_type=media,headers={"Cache-Control":"private, max-age=300"})
     if source_bytes is None: raise HTTPException(404,"Foto tidak ditemukan dalam sesi")
@@ -609,7 +636,7 @@ def inventory_session_photo(session_id: str, path: str, variant: str = "original
         import io
         try:
             with Image.open(io.BytesIO(source_bytes)) as im:
-                im=ImageOps.exif_transpose(im).convert("RGB"); im.thumbnail((240,180)); out=io.BytesIO(); im.save(out,"JPEG",quality=70,optimize=True); source_bytes=out.getvalue()
+                im=_safe_exif_transpose(im).convert("RGB"); im.thumbnail((240,180)); out=io.BytesIO(); im.save(out,"JPEG",quality=70,optimize=True); source_bytes=out.getvalue()
         except Exception: raise HTTPException(415,"Foto tidak dapat ditampilkan")
         media="image/jpeg"
     else: media=__import__('mimetypes').guess_type(filename)[0] or "application/octet-stream"
@@ -1383,11 +1410,12 @@ def get_job_status(job_id: str):
         if manifest_path.is_file():
             try:
                 m = json.loads(manifest_path.read_text(encoding="utf-8"))
+                art = m.get("artifact") or {}
                 state["artifact"] = {
                     "job_id": job_id,
-                    "filename": m.get("filename") or "Workbook_Dokumentasi.xlsx",
-                    "sha256": m.get("sha256") or "",
-                    "size_bytes": int(m.get("size_bytes") or 0),
+                    "filename": art.get("filename") or m.get("filename") or "Workbook_Dokumentasi.xlsx",
+                    "sha256": art.get("sha256") or m.get("sha256") or "",
+                    "size_bytes": int(art.get("size_bytes") or m.get("size_bytes") or 0),
                     "download_url": f"/api/jobs/{job_id}/download",
                 }
             except Exception:
