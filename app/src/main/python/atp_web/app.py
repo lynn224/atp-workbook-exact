@@ -29,7 +29,7 @@ UPLOAD_CHUNK_BYTES = max(1024 * 1024, min(16 * 1024 * 1024, int(os.getenv("ATP_W
 UPLOAD_RETENTION_SECONDS = max(3600, int(os.getenv("ATP_WEB_UPLOAD_RETENTION_HOURS", "24")) * 3600)
 _UPLOAD_SALT_PATH = UPLOAD_ROOT / ".upload_salt"
 try:
-    salt_fd = os.open(_UPLOAD_SALT_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    salt_fd = os.open(_UPLOAD_SALT_PATH, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
     with os.fdopen(salt_fd, "w", encoding="ascii") as salt_file:
         salt_file.write(secrets.token_hex(32))
 except FileExistsError:
@@ -39,7 +39,7 @@ MIN_FREE_DISK_BYTES = max(512 * 1024**2, int(os.getenv("ATP_WEB_MIN_FREE_DISK_GB
 if PUBLIC_MODE and len(API_TOKEN) < 32:
     raise RuntimeError("ATP_WEB_PUBLIC_MODE=1 memerlukan ATP_WEB_API_TOKEN minimal 32 karakter acak.")
 try:
-    os.chmod(JOB_ROOT, 0o700)
+    pass
 except OSError:
     pass
 
@@ -592,7 +592,7 @@ async def preview_inventory(
     total_bytes = 0
     try:
         workdir.mkdir(parents=True, exist_ok=False)
-        try: os.chmod(workdir, 0o700)
+        try: os.chmod(workdir, 0o777)
         except OSError: pass
         sources = []
         for index, upload in enumerate(files, 1):
@@ -1193,7 +1193,7 @@ async def inspect_dokumen_atp(file: UploadFile = File(...)):
         raise HTTPException(422, "Dokumen ATP harus berupa .xlsx; file macro-enabled belum didukung.")
     temp_dir = JOB_ROOT / ("dokumen_atp_check_" + uuid.uuid4().hex)
     temp_dir.mkdir(parents=True, exist_ok=False)
-    try: os.chmod(temp_dir, 0o700)
+    try: os.chmod(temp_dir, 0o777)
     except OSError: pass
     target = temp_dir / "DOKUMEN_ATP.xlsx"
     try:
@@ -1465,7 +1465,7 @@ async def generate(project: str = Form(...), files: list[UploadFile] = File(defa
     try:
         workdir.mkdir(parents=True, exist_ok=False)
         workdir_created = True
-        try: os.chmod(workdir, 0o700)
+        try: os.chmod(workdir, 0o777)
         except OSError: pass
         workflow_states = {str(job.get("workflow")): {"workflow": str(job.get("workflow")), "status": "queued", "stage_id": "queued", "stage_label": "Menunggu giliran", "percent": None, "message": "Menunggu giliran"} for job in jobs}
         progress_state = {"job_id": job_id, "status": "queued", "stage_id": "queued", "stage_label": "Menunggu upload dan validasi input", "message": "Menunggu upload dan validasi input", "workflows": workflow_states, "created_at": time.time(), "updated_at": time.time(), "sequence": 0}
