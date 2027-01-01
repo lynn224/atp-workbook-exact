@@ -45,6 +45,16 @@ class LocalServerService : Service() {
         return START_STICKY
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val restartIntent = Intent(applicationContext, LocalServerService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(restartIntent)
+        } else {
+            startService(restartIntent)
+        }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         try {
             if (wakeLock?.isHeld == true) wakeLock?.release()
@@ -86,7 +96,7 @@ class LocalServerService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setContentTitle("ATP Workbook Generator aktif")
+            .setContentTitle("Workbook Generator aktif")
             .setContentText("Proses offline aktif (tetap berjalan saat minimize / layar mati)")
             .setSmallIcon(android.R.drawable.stat_notify_sync)
             .setContentIntent(pendingIntent)

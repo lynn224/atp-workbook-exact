@@ -734,10 +734,10 @@ init();
 // Legacy Pole action label retained for compatibility: "Konfirmasi grup & alokasikan foto".
 // Pole FIFO allocation guidance: Foto tanpa kode grup akan dialokasikan FIFO.
 
-$('newDocumentBtn')?.addEventListener('click',()=>{
+$('newDocumentBtn')?.addEventListener('click',async()=>{
  const busy=$('generateBtn')?.dataset.busy==='1';
  const msg=busy?'Proses masih berjalan. Yakin ingin memulai dokumen baru?':'Bersihkan formulir dan mulai dokumen baru?';
- if(!confirm(msg))return;
+ if(!(await atpConfirm(msg)))return;
  try{
   localStorage.removeItem('wg_active_job_id');
   localStorage.removeItem('wg_output_job');
@@ -746,3 +746,15 @@ $('newDocumentBtn')?.addEventListener('click',()=>{
  }catch{}
  location.reload();
 });
+
+
+function resumeActiveJobPolling(){
+ try{
+  const activeId=localStorage.getItem('wg_active_job_id');
+  if(activeId){
+   pollJobProgress(activeId,{resume:true,lastSequence:0,notFoundCount:0,done:false});
+  }
+ }catch{}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')resumeActiveJobPolling();});
+window.addEventListener('pageshow',resumeActiveJobPolling);

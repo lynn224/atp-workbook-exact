@@ -627,7 +627,7 @@ def inventory_session_photo(session_id: str, path: str, variant: str = "original
             import io
             try:
                 with Image.open(source_path) as im:
-                    im=_safe_exif_transpose(im).convert("RGB"); im.thumbnail((240,180)); out=io.BytesIO(); im.save(out,"JPEG",quality=70,optimize=True); source_bytes=out.getvalue(); media="image/jpeg"
+                    from PIL import ImageFile; ImageFile.LOAD_TRUNCATED_IMAGES=True; im=_safe_exif_transpose(im).convert("RGB"); im.thumbnail((240,180)); out=io.BytesIO(); im.save(out,"JPEG",quality=70); return Response(out.getvalue(),media_type="image/jpeg",headers={"Cache-Control":"private, max-age=300"})
             except Exception: raise HTTPException(415,"Foto tidak dapat ditampilkan")
         else: return FileResponse(source_path,media_type=media,headers={"Cache-Control":"private, max-age=300"})
     if source_bytes is None: raise HTTPException(404,"Foto tidak ditemukan dalam sesi")
