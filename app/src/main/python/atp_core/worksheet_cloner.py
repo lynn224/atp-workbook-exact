@@ -138,7 +138,8 @@ def clone_worksheets(input_path: str | Path, output_path: str | Path, requests: 
             if target_part not in files:
                 raise ValueError(f"Relationship template rusak: {target_part} tidak ditemukan")
             if rel_type.endswith("/drawing"):
-                new_drawing = f"xl/drawings/drawing{_next_number(files, r'xl/drawings/drawing(\d+)\.xml')}.xml"
+                _drawing_pat = r'xl/drawings/drawing(\d+)\.xml'
+                new_drawing = f"xl/drawings/drawing{_next_number(files, _drawing_pat)}.xml"
                 files[new_drawing] = files[target_part]
                 old_drawing_rels = _rels_path(target_part)
                 new_drawing_rels = _rels_path(new_drawing)

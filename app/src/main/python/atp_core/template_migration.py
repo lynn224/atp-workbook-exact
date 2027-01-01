@@ -104,7 +104,7 @@ def migrate_obsolete_identity_sheet(source: str | Path, output: str | Path) -> d
         if old_sheets:
             removed = remove_worksheets(temp, out, [OLD])
         else:
-            shutil.copy2(temp, out)
+            shutil.copyfile(temp, out)
             removed = []
     finally:
         temp.unlink(missing_ok=True)

@@ -832,7 +832,7 @@ class ATPService:
             try:
                 # One staged copy is sufficient. The universal `template` remains
                 # the sole internal source sheet and is hidden by the output finalizer.
-                shutil.copy2(current, staged_output)
+                shutil.copyfile(current, staged_output)
                 if progress_callback:
                     progress_callback({"workflow": "__batch__", "status": "running", "stage_id": "final_validation", "stage_label": "Validasi akhir workbook", "percent": None, "message": "Menjalankan validasi akhir workbook"})
                 staged_findings = self.validate_workbook(staged_output)

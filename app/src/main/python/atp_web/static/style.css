@@ -373,3 +373,39 @@ summary::marker {
   content: "" !important;
   font-size: 0 !important;
 }
+
+/* === FULL UI FIX ANDROID WEBVIEW === */
+details.inventory-collapse > summary,
+details > summary {
+  list-style: none !important;
+  list-style-type: none !important;
+}
+details.inventory-collapse > summary::-webkit-details-marker,
+details.inventory-collapse > summary::marker,
+details > summary::-webkit-details-marker,
+details > summary::marker,
+details.inventory-collapse > summary::before,
+details.inventory-collapse > summary::after,
+.inventory-head::after,
+.collapse-hint::after {
+  display: none !important;
+  content: none !important;
+}
+.inventory-warning {
+  font-size: 0.82rem !important;
+  line-height: 1.4 !important;
+  padding: 10px 12px !important;
+  border-radius: 8px !important;
+  margin: 8px 0 12px !important;
+  word-break: break-word !important;
+}
+.inventory-gallery .photo-card-body,
+.inventory-gallery .photo-filename,
+.inventory-gallery small,
+.inventory-gallery .photo-field span,
+.inventory-gallery input,
+.inventory-gallery select,
+.inventory-gallery button {
+  font-size: 0.8rem !important;
+  line-height: 1.3 !important;
+}

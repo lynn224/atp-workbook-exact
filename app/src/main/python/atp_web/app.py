@@ -500,6 +500,28 @@ async def restore_inventory_session(session_id: str):
     return result
 
 
+
+def _find_zip_member_flexible(zf: zipfile.ZipFile, alias: str, rel: str):
+    raw_alias = str(alias)
+    clean_stem = re.sub(r"^\d+_", "", Path(raw_alias).stem)
+    rel_norm = rel.replace("\\", "/")
+    cands = []
+    if rel_norm.startswith(raw_alias + "/"):
+        cands.append(rel_norm[len(raw_alias) + 1:])
+    if clean_stem and rel_norm.startswith(clean_stem + "/"):
+        cands.append(rel_norm[len(clean_stem) + 1:])
+    cands.append(rel_norm)
+    names = zf.namelist()
+    norm_map = {n.replace("\\", "/"): n for n in names}
+    for c in cands:
+        if c in norm_map:
+            return norm_map[c]
+    rel_suffix = "/" + rel_norm.lstrip("/")
+    for n_norm, n_orig in norm_map.items():
+        if n_norm == rel_norm or n_norm.endswith(rel_suffix) or rel_norm.endswith("/" + n_norm):
+            return n_orig
+    return None
+
 @app.get("/api/inventory/session/{session_id}/photo")
 def inventory_session_photo(session_id: str, path: str, variant: str = "original"):
     if not re.fullmatch(r"[a-f0-9]{32}",session_id): raise HTTPException(404,"Sesi tidak ditemukan")
