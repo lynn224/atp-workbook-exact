@@ -1,4 +1,4 @@
-name: Build Exact Android APK
+name: Build Workbook Generator APK
 
 on:
   push:
@@ -31,23 +31,36 @@ jobs:
         with:
           gradle-version: 8.5
 
+      - name: Decode Release Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > $RUNNER_TEMP/release.jks
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> $GITHUB_ENV
+          fi
+
       - name: Build Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk ATP-Workbook-Generator-Exact-v0.4.11.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Workbook-Generator-v1.0.0.apk
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ATP-Workbook-Exact-APK
-          path: ATP-Workbook-Generator-Exact-v0.4.11.apk
+          name: Workbook-Generator-APK
+          path: Workbook-Generator-v1.0.0.apk
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/heads/main') || startsWith(github.ref, 'refs/heads/master')
         with:
-          tag_name: v0.4.11-exact
-          name: ATP Workbook Generator Exact v0.4.11
-          files: ATP-Workbook-Generator-Exact-v0.4.11.apk
+          tag_name: v1.0.0
+          name: Workbook Generator v1.0.0
+          files: Workbook-Generator-v1.0.0.apk
           generate_release_notes: true

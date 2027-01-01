@@ -1,4 +1,4 @@
-package com.lynn224.wgexact
+package com.an.wgexact
 
 import android.app.Notification
 import android.app.NotificationChannel
