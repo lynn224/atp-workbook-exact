@@ -349,6 +349,32 @@ class ATPService:
                 # server filesystem paths or requiring a second image-serving endpoint.
                 import base64, io
                 from PIL import Image, ImageOps
+
+def _safe_exif_transpose(img):
+    try:
+        return ImageOps.exif_transpose(img)
+    except Exception:
+        try:
+            exif = img.getexif()
+            orientation = exif.get(274) if exif else None
+            if orientation == 2:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            elif orientation == 3:
+                return img.transpose(Image.Transpose.ROTATE_180)
+            elif orientation == 4:
+                return img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            elif orientation == 5:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_90)
+            elif orientation == 6:
+                return img.transpose(Image.Transpose.ROTATE_270)
+            elif orientation == 7:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_270)
+            elif orientation == 8:
+                return img.transpose(Image.Transpose.ROTATE_90)
+        except Exception:
+            pass
+        return img
+
                 photos_by_relative = {photo.relative_path: photo for photo in photos}
                 for item in inventory.get("items", []):
                     photo = photos_by_relative.get(item.get("relative_path"))
@@ -357,10 +383,7 @@ class ATPService:
                         continue
                     try:
                         with Image.open(photo.path) as source_image:
-                            try:
-                                preview = ImageOps.exif_transpose(source_image).convert("RGB")
-                            except Exception:
-                                preview = source_image.convert("RGB")
+                            preview = _safe_exif_transpose(source_image).convert("RGB")
                             preview.thumbnail((240, 180))
                             buffer = io.BytesIO()
                             preview.save(buffer, format="JPEG", quality=68, optimize=True)

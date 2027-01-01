@@ -4,6 +4,32 @@ from pathlib import Path
 from posixpath import dirname, normpath, relpath
 from lxml import etree
 from PIL import Image, ImageOps
+
+def _safe_exif_transpose(img):
+    try:
+        return ImageOps.exif_transpose(img)
+    except Exception:
+        try:
+            exif = img.getexif()
+            orientation = exif.get(274) if exif else None
+            if orientation == 2:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+            elif orientation == 3:
+                return img.transpose(Image.Transpose.ROTATE_180)
+            elif orientation == 4:
+                return img.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+            elif orientation == 5:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_90)
+            elif orientation == 6:
+                return img.transpose(Image.Transpose.ROTATE_270)
+            elif orientation == 7:
+                return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.ROTATE_270)
+            elif orientation == 8:
+                return img.transpose(Image.Transpose.ROTATE_90)
+        except Exception:
+            pass
+        return img
+
 from openpyxl.utils import get_column_letter
 from .slots import Slot
 
@@ -53,10 +79,7 @@ def _image_bytes(path: str, max_pixel: int, quality: int):
     import io
     p = Path(path)
     with Image.open(p) as original:
-        try:
-            oriented = ImageOps.exif_transpose(original)
-        except Exception:
-            oriented = original
+        oriented = _safe_exif_transpose(original)
         try:
             converted = oriented.convert('RGB' if oriented.mode not in ('RGBA', 'LA') else 'RGBA')
             try:
