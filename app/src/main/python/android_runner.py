@@ -1,9 +1,63 @@
+import json
 import socket
 import threading
 import traceback
 import sys
 
 LAST_ERROR = None
+
+def _install_pydantic_v2_shim():
+    import pydantic
+
+    # 1. field_validator -> validator
+    if not hasattr(pydantic, "field_validator"):
+        def field_validator(*fields, mode="after", check_fields=None, **kwargs):
+            pre = (mode == "before")
+            always = kwargs.pop("always", False)
+            return pydantic.validator(
+                *fields,
+                pre=pre,
+                always=always,
+                check_fields=bool(check_fields) if check_fields is not None else False,
+                allow_reuse=True,
+            )
+        pydantic.field_validator = field_validator
+
+    # 2. model_validator(mode="after") -> root_validator(skip_on_failure=True)
+    # Di Pydantic v2, fungsi menerima (self) bukan (cls, values)
+    if not hasattr(pydantic, "model_validator"):
+        def model_validator(*, mode="after", **kwargs):
+            if mode == "before":
+                return pydantic.root_validator(pre=True, allow_reuse=True)
+            def _decorator(fn):
+                def _wrapper(cls, values):
+                    obj = cls.construct(**values)
+                    res = fn(obj)
+                    if res is not None and hasattr(res, "__dict__"):
+                        return {k: v for k, v in res.__dict__.items() if not k.startswith("_")}
+                    return values
+                return pydantic.root_validator(pre=False, skip_on_failure=True, allow_reuse=True)(_wrapper)
+            return _decorator
+        pydantic.model_validator = model_validator
+
+    # 3. ConfigDict -> dict
+    if not hasattr(pydantic, "ConfigDict"):
+        pydantic.ConfigDict = dict
+
+    # 4. model_dump -> dict() + konversi mode="json"
+    if not hasattr(pydantic.BaseModel, "model_dump"):
+        def _model_dump(self, *, mode="python", exclude_none=False, by_alias=False, **kwargs):
+            if mode == "json":
+                raw = self.json(exclude_none=exclude_none, by_alias=by_alias, **kwargs)
+                return json.loads(raw)
+            return self.dict(exclude_none=exclude_none, by_alias=by_alias, **kwargs)
+        pydantic.BaseModel.model_dump = _model_dump
+
+    # 5. model_dump_json -> json()
+    if not hasattr(pydantic.BaseModel, "model_dump_json"):
+        def _model_dump_json(self, *, indent=None, exclude_none=False, by_alias=False, **kwargs):
+            return self.json(indent=indent, exclude_none=exclude_none, by_alias=by_alias, **kwargs)
+        pydantic.BaseModel.model_dump_json = _model_dump_json
 
 def is_port_open(port):
     try:
@@ -19,6 +73,7 @@ def start_server(port=8765):
     def _run():
         global LAST_ERROR
         try:
+            _install_pydantic_v2_shim()
             import uvicorn
             from atp_web import app as web_mod
 
