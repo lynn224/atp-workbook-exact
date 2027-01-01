@@ -501,10 +501,10 @@ function renderConfigDefaults(){if(!defaults)return;renderConfig();}
 async function init(){
  renderWorkflows();
  try{const catalog=await fetch('/api/template/catalog');if(catalog.ok){const data=await catalog.json();defaultPoleTemplateOptions=data.pole_templates;}}catch(e){}
- try{const auth=await nativeFetch('/api/auth/status').then(r=>r.json());if(auth.required){$('authPanel').hidden=false;if(!sessionStorage.getItem('wg_access_token')){$('healthText').textContent='Akses diperlukan';return;}}}catch(e){$('healthText').textContent='Layanan lokal tidak tersedia';return;}
+ try{const auth=await nativeFetch('/api/auth/status').then(r=>r.json());if(auth.required){if($('authPanel'))$('authPanel').hidden=false;if(!sessionStorage.getItem('wg_access_token')){if($('healthText'))$('healthText').textContent='Akses diperlukan';return;}}}catch(e){if($('healthText'))$('healthText').textContent='Layanan lokal tidak tersedia';return;}
  try{const [s,d]=await Promise.all([fetch('/api/config/schema'),fetch('/api/config/default')]);if(!s.ok||!d.ok)throw new Error('Konfigurasi aplikasi gagal dimuat');schema=await s.json();defaults=await d.json();renderConfig();restoreProjectDraft();}
  catch(e){status(e.message,'error');}
- try{const h=await fetch('/api/health');const j=await h.json();$('healthText').textContent='Aplikasi siap';}catch(e){$('healthText').textContent='Layanan lokal tidak tersedia';}
+ try{const h=await fetch('/api/health');const j=await h.json();if($('healthText'))$('healthText').textContent='Aplikasi siap';}catch(e){if($('healthText'))$('healthText').textContent='Layanan lokal tidak tersedia';}
  updatePreflight();
  await restoreInventorySessions();
 }
@@ -514,7 +514,7 @@ $('guidePanel').addEventListener('click',e=>{if(e.target===$('guidePanel'))$('gu
 $('workflowList').addEventListener('click',e=>{const trigger=e.target.closest('[data-preview-src]');if(!trigger)return;const image=$('photoLightboxImage');image.src=trigger.dataset.previewSrc;image.alt=trigger.dataset.previewName||'Foto original';$('photoLightboxCaption').textContent=(trigger.dataset.previewName||'Foto')+' · resolusi sumber';$('photoLightbox').showModal();});
 $('photoLightboxClose').addEventListener('click',()=>$('photoLightbox').close());
 $('photoLightbox').addEventListener('click',e=>{if(e.target===$('photoLightbox'))$('photoLightbox').close();});
-$('saveAccessToken').addEventListener('click',()=>{const token=$('accessToken').value.trim();if(!token){status('Masukkan token akses.','error');return;}sessionStorage.setItem('wg_access_token',token);location.reload();});
+$('saveAccessToken')?.addEventListener('click',()=>{const token=$('accessToken').value.trim();if(!token){status('Masukkan token akses.','error');return;}sessionStorage.setItem('wg_access_token',token);location.reload();});
 $('resetConfig').addEventListener('click',()=>{renderConfigDefaults();status('Default konfigurasi dipulihkan.','success');});
 $('saveProfile').addEventListener('click',async()=>{try{const configuration=readConfiguration();const id=($('project_name').value||'default').toLowerCase().replace(/[^a-z0-9_-]/g,'-').replace(/^-+|-+$/g,'')||'default';const r=await fetch('/api/config/profile',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({profile_type:'project',profile_id:id,configuration})});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Gagal menyimpan profil');status('Profil konfigurasi berhasil disimpan.','success');}catch(e){status(e.message,'error');}});
 $('workflowList').addEventListener('change',async e=>{
