@@ -222,15 +222,15 @@ async function compressZipPhotoEntries(file){
 }
 
 async function prepareWorkflowFiles(workflow,files){
- const mode=$('compressionMode').value;const prepared=[];let original=0,final=0,zipCount=0,compressed=0,zipCompressed=0;const warnings=[];
+ const mode=$('compressionMode')?.value||'none';const prepared=[];let original=0,final=0,zipCount=0,compressed=0,zipCompressed=0;const warnings=[];
  for(const file of files){original+=file.size;let item={file,precompressed:false,precompressedPaths:[]};
   if(mode==='images'&&file.name.toLowerCase().endsWith('.zip')){zipCount++;const result=await compressZipPhotoEntries(file);item={file:result.file,precompressed:false,precompressedPaths:result.precompressedPaths};if(result.warning)warnings.push(result.warning);zipCompressed+=result.precompressedPaths.length;}
   else if(mode==='images')item=await compressStandaloneImage(file);
   prepared.push(item);final+=item.file.size;if(item.precompressed)compressed++;
  }
  selectedFiles[workflow]=prepared;const savings=original?Math.max(0,Math.round((original-final)/original*100)):0;
- $(`file-info-${workflow}`).textContent=`${files.length} berkas · asli ${(original/1048576).toFixed(2)} MB · upload ${(final/1048576).toFixed(2)} MB · hemat ${savings}% · ${compressed+zipCompressed} foto dikompres${zipCount?` · ${zipCount} ZIP diproses`:''}`;
- $('compressionStatus').textContent=mode==='none'?'Foto asli dipertahankan.':`${compressed} foto satuan dan ${zipCompressed} foto di dalam ZIP berhasil dikompres. PNG mempertahankan transparansi; ZIP tidak didukung/terlalu besar akan tetap asli. Foto browser-precompressed dilewatkan tanpa re-encode oleh Core.${warnings.length?' '+warnings.join(' '):''}`;
+ $(`file-info-${workflow}`).textContent=`${files.length} berkas · ${(original/1048576).toFixed(2)} MB`;
+ if($('compressionStatus'))$('compressionStatus').textContent=mode==='none'?'Foto asli dipertahankan.':`${compressed} foto satuan dan ${zipCompressed} foto di dalam ZIP berhasil dikompres. PNG mempertahankan transparansi; ZIP tidak didukung/terlalu besar akan tetap asli. Foto browser-precompressed dilewatkan tanpa re-encode oleh Core.${warnings.length?' '+warnings.join(' '):''}`;
  updatePreflight();
 }
 
@@ -495,7 +495,7 @@ function updateProcessSummary(active){
  };
  const estimate=active.reduce((n,w)=>n+estimateFor(w),0);
  $('summaryHeadline').textContent=`${active.length} jenis dokumentasi · ${total} foto · estimasi ${estimate} sheet`;
- $('summaryDetails').innerHTML=`<div class="summary-grid"><div><b>Region</b><span>${esc($('region').value||'—')}</span></div><div><b>OLT Name</b><span>${esc($('olt_name').value||'—')}</span></div><div><b>Cluster</b><span>${esc($('cluster_name').value||'—')}</span></div><div><b>Cluster ID</b><span>${esc($('cluster_id').value||'—')}</span></div></div><ul>${active.map(w=>`<li>${esc(w.name)}: ${inventoryResults[w.id]?.total_photos??'belum diperiksa'} foto · ${inventoryResults[w.id]?estimateFor(w)+' estimasi sheet':'—'}</li>`).join('')}</ul><p>Nama file output: ${esc($('project_name').value||'belum diisi')}. Dokumen ATP: ${esc($('dokumenAtp').files[0]?.name||'tidak digunakan')}.</p><p>Kompresi: ${$('compressionMode').value==='images'?'foto satuan/ZIP yang didukung · maks. 1200px · JPEG 60%':'tanpa kompresi awal'}.</p>`;
+ $('summaryDetails').innerHTML=`<div class="summary-grid"><div><b>Region</b><span>${esc($('region').value||'—')}</span></div><div><b>OLT Name</b><span>${esc($('olt_name').value||'—')}</span></div><div><b>Cluster</b><span>${esc($('cluster_name').value||'—')}</span></div><div><b>Cluster ID</b><span>${esc($('cluster_id').value||'—')}</span></div></div><ul>${active.map(w=>`<li>${esc(w.name)}: ${inventoryResults[w.id]?.total_photos??'belum diperiksa'} foto · ${inventoryResults[w.id]?estimateFor(w)+' estimasi sheet':'—'}</li>`).join('')}</ul><p>Nama file output: ${esc($('project_name').value||'belum diisi')}. Dokumen ATP: ${esc($('dokumenAtp').files[0]?.name||'tidak digunakan')}.</p>`;
 }
 function renderConfigDefaults(){if(!defaults)return;renderConfig();}
 async function init(){
@@ -589,7 +589,7 @@ function renderAtpCaptionGroups(host,groups,headingText){
    cell.style.border='1px solid #e5ebe3';
    cell.style.borderRadius='7px';
    cell.style.fontSize='10px';
-   cell.innerHTML=`<span style="color:#657467;font-weight:700">P${String(f.port).padStart(2,'0')}</span><span style="font-weight:600;color:#273529">${esc(f.val)}</span>`;
+   cell.innerHTML=`<span style="color:#657467;font-weight:700">Port ${f.port}</span><span style="font-weight:600;color:#273529">${esc(f.val)}</span>`;
    grid.append(cell);
   });
  };
@@ -620,9 +620,9 @@ function renderDokumenAtpSummary(){
  box.style.background='#fcfdfb';
  box.innerHTML=`<div class="subpanel-head" style="margin-bottom:6px"><b>Ringkasan Dokumen ATP</b><small>${feeder.source_sheets?.length||0} sheet terbaca</small></div>`
   + `<div class="file-info" style="margin-top:0;color:#415043">`
-  + `<div>• <b>After Splitter:</b> ${feeder.populated_count??0}/${feeder.count??0} posisi terisi</div>`
-  + `<div>• <b>Before Splitter:</b> ${feeder.before_populated_count??0} nilai terdeteksi (tidak masuk caption)</div>`
-  + `<div>• <b>OPM FAT:</b> ${filledBlocks} blok terisi dari ${blockCount} blok (${emptyCount} blok kosong)</div>`
+  + `<div><b>After Splitter:</b> ${feeder.populated_count??0}/${feeder.count??0} posisi terisi</div>`
+  + `<div><b>Before Splitter:</b> ${feeder.before_populated_count??0} nilai terdeteksi (tidak masuk caption)</div>`
+  + `<div><b>OPM FAT:</b> ${filledBlocks}/${blockCount} blok terisi (${emptyCount} blok kosong)</div>`
   + (warnings.length?`<div style="margin-top:6px;color:#9a5b13">Catatan: ${esc(warnings.join(' · '))}</div>`:'')
   + `</div>`;
  host.append(box);
@@ -635,7 +635,7 @@ function renderDokumenAtpSummary(){
  host.hidden=false;
 }
 
-$('compressionMode').addEventListener('change',async()=>{for(const w of WORKFLOWS){const input=$(`files-${w.id}`);if(input.files.length){delete inventoryResults[w.id];delete inventoryCorrections[w.id];const saved=JSON.parse(localStorage.getItem('wg_inventory_sessions')||'{}');delete saved[w.id];localStorage.setItem('wg_inventory_sessions',JSON.stringify(saved));$(`inventory-${w.id}`).hidden=true;await prepareWorkflowFiles(w.id,[...input.files]);}}});
+$('compressionMode')?.addEventListener('change',async()=>{for(const w of WORKFLOWS){const input=$(`files-${w.id}`);if(input.files.length){delete inventoryResults[w.id];delete inventoryCorrections[w.id];const saved=JSON.parse(localStorage.getItem('wg_inventory_sessions')||'{}');delete saved[w.id];localStorage.setItem('wg_inventory_sessions',JSON.stringify(saved));$(`inventory-${w.id}`).hidden=true;await prepareWorkflowFiles(w.id,[...input.files]);}}});
 $('dokumenAtp').addEventListener('change',e=>{
  dokumenAtpInspection=null;renderOpmAtpSourcePreview();renderDokumenAtpSummary();$('inspectDokumenAtp').disabled=!e.target.files[0];
  $('dokumenAtpStatus').textContent=e.target.files[0]?`${e.target.files[0].name} · ${(e.target.files[0].size/1048576).toFixed(1)} MB · belum diperiksa.`:'Tanpa Dokumen ATP, caption dapat dimasukkan manual atau melalui TXT/CSV.';
