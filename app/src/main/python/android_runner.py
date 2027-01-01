@@ -57,6 +57,12 @@ def _install_pydantic_v2_shim():
             return self.dict(exclude_none=exclude_none, by_alias=by_alias, **kwargs)
         pydantic.BaseModel.model_dump = _model_dump
 
+    # 6. model_copy -> copy()
+    if not hasattr(pydantic.BaseModel, "model_copy"):
+        def _model_copy(self, *, update=None, deep=False):
+            return self.copy(update=update, deep=deep)
+        pydantic.BaseModel.model_copy = _model_copy
+
     # 5. model_dump_json -> json()
     if not hasattr(pydantic.BaseModel, "model_dump_json"):
         def _model_dump_json(self, *, indent=None, exclude_none=False, by_alias=False, **kwargs):

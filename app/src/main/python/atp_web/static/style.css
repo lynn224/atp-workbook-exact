@@ -410,30 +410,96 @@ details.inventory-collapse > summary::after,
   line-height: 1.3 !important;
 }
 
-/* === CENTER ALIGN INVENTORY SUMMARY & STATUS === */
+/* === CLEAN COMPACT INVENTORY HEADER (ALL WORKFLOWS) === */
+.inventory-collapse > summary {
+  padding: 0 !important;
+  padding-right: 0 !important;
+  min-height: 0 !important;
+}
+.inventory-collapse .inventory-head,
 .inventory-head {
-  display: flex !important;
-  flex-direction: column !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) auto !important;
+  grid-template-rows: auto auto !important;
   align-items: center !important;
-  justify-content: center !important;
-  text-align: center !important;
-  gap: 6px !important;
+  column-gap: 10px !important;
+  row-gap: 4px !important;
   width: 100% !important;
+  padding: 10px 12px !important;
+  margin: 0 !important;
+  text-align: left !important;
 }
-.inventory-head > div {
-  text-align: center !important;
+.inventory-collapse .inventory-head > div:first-child,
+.inventory-head > div:first-child {
+  grid-column: 1 !important;
+  grid-row: 1 / span 2 !important;
+  display: block !important;
+  text-align: left !important;
+  margin: 0 !important;
+  min-width: 0 !important;
 }
-.collapse-hint {
-  display: inline-block !important;
-  text-align: center !important;
-  margin: 2px auto 0 !important;
+.inventory-head b {
+  display: block !important;
+  font-size: 13px !important;
+  line-height: 1.25 !important;
+}
+.inventory-head small {
+  display: block !important;
+  font-size: 10px !important;
+  line-height: 1.3 !important;
+  margin-top: 2px !important;
+  color: #64748b !important;
 }
 .inventory-badge {
-  margin: 0 auto !important;
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  justify-self: center !important;
+  margin: 0 !important;
+  padding: 3px 8px !important;
+  font-size: 9.5px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
 }
-.inventory-progress,
-.progress-summary,
-.status-message,
+.inventory-collapse .collapse-hint,
+.collapse-hint {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  display: inline-block !important;
+  justify-self: center !important;
+  margin: 0 !important;
+  font-size: 9.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  color: #315b3d !important;
+  white-space: nowrap !important;
+}
 .inventory-warning {
+  font-size: 11px !important;
+  line-height: 1.35 !important;
+  padding: 8px 10px !important;
+  margin: 6px 0 8px !important;
   text-align: center !important;
+}
+.gallery-toolbar {
+  font-size: 11px !important;
+  gap: 6px !important;
+}
+.inventory-gallery .photo-card-body {
+  padding: 6px 8px !important;
+}
+.inventory-gallery .photo-filename {
+  font-size: 11px !important;
+  line-height: 1.25 !important;
+}
+.inventory-gallery small,
+.inventory-gallery .photo-field span,
+.inventory-gallery .state-pill {
+  font-size: 9.5px !important;
+  line-height: 1.2 !important;
+}
+.inventory-gallery input,
+.inventory-gallery select,
+.inventory-gallery button {
+  font-size: 10.5px !important;
+  padding: 4px 6px !important;
 }
