@@ -1795,8 +1795,11 @@ async def generate(project: str = Form(...), files: list[UploadFile] = File(defa
             raise HTTPException(422, str(exc)) from exc
         output = result.get("output_file")
         if not output or not Path(output).is_file():
-            findings = result.get("findings", [])
-            raise HTTPException(422, {"message":"Core gagal menghasilkan workbook", "findings":[f.model_dump(mode="json") if hasattr(f,"model_dump") else f for f in findings]})
+            raw_findings = [f.model_dump(mode="json") if hasattr(f, "model_dump") else f for f in result.get("findings", [])]
+            errors_first = sorted(raw_findings, key=lambda x: 0 if (isinstance(x, dict) and x.get("severity") == "error") else 1)
+            first_err = next((x.get("message") for x in errors_first if isinstance(x, dict) and x.get("severity") == "error"), None)
+            msg = f"Core gagal menghasilkan workbook: {first_err}" if first_err else "Core gagal menghasilkan workbook"
+            raise HTTPException(422, {"message": msg, "findings": errors_first[:10]})
         output_path = Path(output)
         safe_project = "".join(c for c in str(manifest.get("project_name") or "") if c.isalnum() or c in "-_ ").strip() or ""
         if not safe_project:
