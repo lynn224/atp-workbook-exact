@@ -2,6 +2,10 @@ package com.lynn224.wgexact
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.app.DownloadManager
+import android.content.Context
+import android.os.Environment
+import android.webkit.URLUtil
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -75,11 +79,26 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
-        webView.setDownloadListener(DownloadListener { dlUrl, _, _, _, _ ->
+        webView.setDownloadListener(DownloadListener { dlUrl, userAgent, contentDisposition, mimetype, _ ->
             try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(dlUrl)))
+                val filename = URLUtil.guessFileName(dlUrl, contentDisposition, mimetype)
+                if (dlUrl.startsWith("http://") || dlUrl.startsWith("https://")) {
+                    val req = DownloadManager.Request(Uri.parse(dlUrl)).apply {
+                        setMimeType(mimetype)
+                        addRequestHeader("User-Agent", userAgent)
+                        setTitle(filename)
+                        setDescription("Mengunduh file workbook...")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
+                    }
+                    val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                    dm.enqueue(req)
+                    Toast.makeText(this, "Mengunduh $filename ke folder Download...", Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(this, "URL unduhan tidak didukung: $dlUrl", Toast.LENGTH_SHORT).show()
+                }
             } catch (e: Exception) {
-                Toast.makeText(this, "Gagal membuka unduhan: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Gagal mengunduh: ${e.message}", Toast.LENGTH_LONG).show()
             }
         })
 
