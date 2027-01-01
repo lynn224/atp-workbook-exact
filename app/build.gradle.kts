@@ -18,16 +18,6 @@ android {
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
-
-        python {
-            version = "3.11"
-            pip {
-                install("flask")
-                install("pillow")
-                install("openpyxl")
-                install("lxml")
-            }
-        }
     }
 
     buildTypes {
@@ -43,6 +33,18 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        pip {
+            install("flask")
+            install("pillow")
+            install("openpyxl")
+            install("lxml")
+        }
     }
 }
 
