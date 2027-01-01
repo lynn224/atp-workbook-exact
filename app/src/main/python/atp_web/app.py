@@ -438,9 +438,9 @@ async def preview_inventory_from_uploads(payload: dict):
             digest=str(meta.get("sha256") or "")
             if digest and digest in digest_targets:
                 try: os.link(digest_targets[digest], target)
-                except OSError: shutil.copy2(source, target)
+                except OSError: shutil.copyfile(source, target)
             else:
-                shutil.copy2(source,target)
+                shutil.copyfile(source,target)
                 if digest: digest_targets[digest]=target
             sources.append(str(target))
         engine=ATPService(EngineConfig())
@@ -478,7 +478,7 @@ async def preview_inventory_from_uploads(payload: dict):
     except Exception as exc:
         if progress_id:
             _write_inventory_progress(progress_id, {"status":"failed", "stage_id":"inventory_failed", "stage_label":"Pemeriksaan gagal", "percent":None, "message":str(exc)})
-        raise HTTPException(422,f"Inventaris gagal diproses: {exc}") from exc
+        import traceback; raise HTTPException(422,f"Inventaris gagal diproses: {exc}\n{traceback.format_exc()}") from exc
     finally:
         if not (workdir / "inventory_session.json").exists(): _cleanup(workdir)
         _release_global_job_lock(global_lock); JOB_SEMAPHORE.release()
@@ -1527,7 +1527,7 @@ async def generate(project: str = Form(...), files: list[UploadFile] = File(defa
                 target_dir.mkdir(exist_ok=True)
                 for index, source_path in enumerate(source_paths, 1):
                     target = target_dir / f"{index:05d}_{source_path.name.split('_', 1)[-1]}"
-                    shutil.copy2(source_path, target)
+                    shutil.copyfile(source_path, target)
                     files_by_workflow.setdefault(wf, []).append(str(target))
         for up in files:
             raw_name = Path(up.filename or "upload.bin").name
