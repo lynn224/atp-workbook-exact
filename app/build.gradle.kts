@@ -41,7 +41,9 @@ chaquopy {
         version = "3.11"
         buildPython("python3.11")
         pip {
-            install("flask")
+            install("fastapi")
+            install("uvicorn")
+            install("python-multipart")
             install("pillow")
             install("openpyxl")
             install("lxml")
