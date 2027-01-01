@@ -1378,6 +1378,20 @@ def get_job_status(job_id: str):
         raise HTTPException(503, "Status job sedang diperbarui. Coba kembali.")
     if state.get("job_id") != job_id or time.time() - float(state.get("created_at", 0)) > JOB_MAX_AGE_SECONDS:
         raise HTTPException(410, "Job sudah kedaluwarsa.")
+    if state.get("status") == "completed":
+        manifest_path = workdir / "job_manifest.json"
+        if manifest_path.is_file():
+            try:
+                m = json.loads(manifest_path.read_text(encoding="utf-8"))
+                state["artifact"] = {
+                    "job_id": job_id,
+                    "filename": m.get("filename") or "Workbook_Dokumentasi.xlsx",
+                    "sha256": m.get("sha256") or "",
+                    "size_bytes": int(m.get("size_bytes") or 0),
+                    "download_url": f"/api/jobs/{job_id}/download",
+                }
+            except Exception:
+                pass
     return state
 
 

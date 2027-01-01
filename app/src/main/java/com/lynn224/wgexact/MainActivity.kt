@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Environment
 import android.webkit.URLUtil
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -103,6 +104,13 @@ class MainActivity : AppCompatActivity() {
         })
 
         webView.loadData("<h3>Menyalakan server lokal...</h3>", "text/html", "UTF-8")
+
+        val svcIntent = Intent(this, LocalServerService::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            startForegroundService(svcIntent)
+        } else {
+            startService(svcIntent)
+        }
 
         if (!Python.isStarted()) {
             Python.start(AndroidPlatform(this))

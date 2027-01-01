@@ -332,11 +332,11 @@ function restoreProjectDraft(){
   const spec=draft.specs?.[w.id];if(!spec)continue;
   if(w.id==='pole'){const holder=$('poleGroupRows');if(holder?.nextElementSibling?.matches('[data-add-pole]'))holder.nextElementSibling.remove();if(holder)holder.outerHTML=poleRows(spec.groups||[]);if($('pole-caption'))$('pole-caption').value=spec.caption_mode||'YES';}
   if(w.id==='fdt'){const count=$('fdt-auto-count');if(count)count.textContent='Jumlah akan dihitung setelah foto diperiksa.';}
-  if(w.id==='fat_line'){$('[data-rows="fat_codes"]').innerHTML=(spec.codes||[]).map(code=>fatCodeRow(code,spec.photo_counts_by_code?.[code]||0)).join('');}
+  if(w.id==='fat_line'){const el=document.querySelector('[data-rows="fat_codes"]');if(el)el.innerHTML=(spec.codes||[]).map(code=>fatCodeRow(code,spec.photo_counts_by_code?.[code]||0)).join('');}
   if(w.id==='before_splitter')$('before-prefix').value=spec.prefix||'';
   if(w.id==='after_splitter'){$('after-prefix').value=spec.prefix||'';$('after-captions').value=(spec.captions||[]).join('\n');$('after-update').checked=spec.update_captions!==false;}
-  if(w.id==='opm_fat'){$('[data-rows="opm_lines"]').innerHTML=(spec.line_groups||[]).map(x=>`<div class="data-row"><input data-row-value="opm_lines" value="${esc(x.code)}"><input data-row-count="opm_lines" type="number" min="0" step="1" value="${Number(x.photo_count||0)}"><button type="button" class="remove-row" aria-label="Hapus baris">×</button></div>`).join('');$('opm-captions').value=(spec.captions||[]).join('\n');$('opm-update').checked=spec.update_captions!==false;}
-  if(w.id==='punchlist'){$('[data-rows="work_types"]').innerHTML=(spec.work_types||[]).map(x=>`<div class="data-row single"><input data-row-value="work_types" value="${esc(x)}"><button type="button" class="remove-row" aria-label="Hapus baris">×</button></div>`).join('');}
+  if(w.id==='opm_fat'){const el=document.querySelector('[data-rows="opm_lines"]');if(el)el.innerHTML=(spec.line_groups||[]).map(x=>`<div class="data-row"><input data-row-value="opm_lines" value="${esc(x.code)}"><input data-row-count="opm_lines" type="number" min="0" step="1" value="${Number(x.photo_count||0)}"><button type="button" class="remove-row" aria-label="Hapus baris">×</button></div>`).join('');if($('opm-captions'))$('opm-captions').value=(spec.captions||[]).join('\n');if($('opm-update'))$('opm-update').checked=spec.update_captions!==false;}
+  if(w.id==='punchlist'){const el=document.querySelector('[data-rows="work_types"]');if(el)el.innerHTML=(spec.work_types||[]).map(x=>`<div class="data-row single"><input data-row-value="work_types" value="${esc(x)}"><button type="button" class="remove-row" aria-label="Hapus baris">×</button></div>`).join('');}
  }
 }
 async function restoreInventorySessions(){
@@ -495,7 +495,7 @@ function updateProcessSummary(active){
  };
  const estimate=active.reduce((n,w)=>n+estimateFor(w),0);
  $('summaryHeadline').textContent=`${active.length} jenis dokumentasi · ${total} foto · estimasi ${estimate} sheet`;
- $('summaryDetails').innerHTML=`<div class="summary-grid"><div><b>Region</b><span>${esc($('region').value||'—')}</span></div><div><b>OLT Name</b><span>${esc($('olt_name').value||'—')}</span></div><div><b>Cluster</b><span>${esc($('cluster_name').value||'—')}</span></div><div><b>Cluster ID</b><span>${esc($('cluster_id').value||'—')}</span></div></div><ul>${active.map(w=>`<li>${esc(w.name)}: ${inventoryResults[w.id]?.total_photos??'belum diperiksa'} foto · ${inventoryResults[w.id]?estimateFor(w)+' estimasi sheet':'—'}</li>`).join('')}</ul><p>Nama file output: ${esc($('project_name').value||'belum diisi')}. Dokumen ATP: ${esc($('dokumenAtp').files[0]?.name||'tidak digunakan')}.</p><p>Kompresi: ${$('compressionMode').value==='images'?'foto satuan/ZIP yang didukung · maks. 1200px · JPEG 60%':'tanpa kompresi browser'}.</p>`;
+ $('summaryDetails').innerHTML=`<div class="summary-grid"><div><b>Region</b><span>${esc($('region').value||'—')}</span></div><div><b>OLT Name</b><span>${esc($('olt_name').value||'—')}</span></div><div><b>Cluster</b><span>${esc($('cluster_name').value||'—')}</span></div><div><b>Cluster ID</b><span>${esc($('cluster_id').value||'—')}</span></div></div><ul>${active.map(w=>`<li>${esc(w.name)}: ${inventoryResults[w.id]?.total_photos??'belum diperiksa'} foto · ${inventoryResults[w.id]?estimateFor(w)+' estimasi sheet':'—'}</li>`).join('')}</ul><p>Nama file output: ${esc($('project_name').value||'belum diisi')}. Dokumen ATP: ${esc($('dokumenAtp').files[0]?.name||'tidak digunakan')}.</p><p>Kompresi: ${$('compressionMode').value==='images'?'foto satuan/ZIP yang didukung · maks. 1200px · JPEG 60%':'tanpa kompresi awal'}.</p>`;
 }
 function renderConfigDefaults(){if(!defaults)return;renderConfig();}
 async function init(){
@@ -540,26 +540,31 @@ function buildAtpCaptionGroups(source, includeAfter=true, includeOpm=true){
 }
 function renderAtpCaptionGroups(host,groups,headingText){
  host.replaceChildren();
- if(!groups.length){host.textContent='Tidak ditemukan blok caption pada bagian sumber ini.';host.hidden=false;return;}
- const heading=document.createElement('div');heading.className='caption-source-heading';heading.textContent=headingText;host.append(heading);
  const list=document.createElement('div');list.className='caption-source-groups';
  groups.forEach(group=>{
+  const filled=[];
+  for(let port=0;port<8;port++){
+   const rawVal=String(group.values[port]||'').trim();
+   if(rawVal)filled.push({port:port+1,val:rawVal});
+  }
+  if(!filled.length)return;
   const item=document.createElement('section');item.className='caption-source-group';
-  const button=document.createElement('button');button.type='button';button.className='caption-source-toggle';button.setAttribute('aria-expanded','false');button.textContent=`${group.name} · 8 port · Tampilkan rincian`;
+  const button=document.createElement('button');button.type='button';button.className='caption-source-toggle';button.setAttribute('aria-expanded','false');button.textContent=`${group.name} · ${filled.length} port terisi · Tampilkan rincian`;
   const detail=document.createElement('div');detail.className='caption-source-detail';detail.hidden=true;
   const rows=document.createElement('div');rows.className='caption-source-ports';
-  for(let port=0;port<8;port++){
-   const rawVal=String(group.values[port]||'').trim();if(!rawVal)continue;
+  filled.forEach(f=>{
    const row=document.createElement('div');row.className='caption-source-port';
-   const label=document.createElement('span');label.textContent=`PORT ${String(port+1).padStart(2,'0')}`;
-   const value=document.createElement('span');value.textContent=rawVal;
+   const label=document.createElement('span');label.textContent=`PORT ${String(f.port).padStart(2,'0')}`;
+   const value=document.createElement('span');value.textContent=f.val;
    row.append(label,value);rows.append(row);
-  }
+  });
   detail.append(rows);
-  if(!rows.children.length){button.hidden=true;detail.hidden=true;}else{button.textContent=`${group.name} · ${rows.children.length} port terisi · Tampilkan rincian`;}button.addEventListener('click',()=>{const open=detail.hidden;detail.hidden=!open;button.setAttribute('aria-expanded',String(open));button.textContent=`${group.name} · ${rows.children.length} port terisi · ${open?'Sembunyikan rincian':'Tampilkan rincian'}`;});
+  button.addEventListener('click',()=>{const open=detail.hidden;detail.hidden=!open;button.setAttribute('aria-expanded',String(open));button.textContent=`${group.name} · ${filled.length} port terisi · ${open?'Sembunyikan rincian':'Tampilkan rincian'}`;});
   item.append(button,detail);list.append(item);
  });
- host.append(list);host.hidden=false;
+ if(!list.children.length){host.hidden=true;return;}
+ const heading=document.createElement('div');heading.className='caption-source-heading';heading.textContent=headingText;host.append(heading,list);
+ host.hidden=false;
 }
 function renderOpmAtpSourcePreview(){
  const host=document.querySelector('#card-opm_fat [data-opm-atp-preview]');if(!host)return;
@@ -629,11 +634,11 @@ function resetWorkflowProgress(activeWorkflows=[]){
  const states={};for(const workflow of WORKFLOWS){states[workflow.id]=active.has(workflow.id)?{status:'queued',stage_id:'queued',stage_label:'Menunggu giliran',percent:null,message:'Menunggu giliran'}:{status:'not_used',stage_id:'not_used',stage_label:'Tidak digunakan',percent:null,message:'Workflow ini tidak diproses pada Generate ini.'};}
  renderWorkflowProgress(states);
 }
-async function pollJobProgress(jobId,stopRef){const accessToken=sessionStorage.getItem('wg_access_token');try{const response=await fetch(`/api/jobs/${jobId}/status`,{headers:accessToken?{Authorization:`Bearer ${accessToken}`}:{},cache:'no-store'});if(response.ok){const state=await response.json();stopRef.notFoundCount=0;if(Number.isFinite(state.sequence)&&state.sequence<(stopRef.lastSequence||0))return;stopRef.lastSequence=Number.isFinite(state.sequence)?state.sequence:(stopRef.lastSequence||0);renderWorkflowProgress(state.workflows||{});if($('progressWrap')&&!$('progressWrap').hidden){const value=state.status==='completed'?100:(Number.isFinite(state.percent)?Math.min(99,state.percent):null);if(value!==null){$('progressPct').textContent=`${value}%`;$('progressBar').style.width=`${value}%`;}else{$('progressPct').textContent='—';$('progressBar').style.width='0%';}$('progressLabel').textContent=state.stage_label||'Memproses workbook';$('progressOperation').textContent=state.current_operation||state.message||'Menunggu pembaruan proses lokal.';}if(state.status==='failed')status(state.error_message||state.message||'Proses gagal.','error');if(state.status==='completed'||state.status==='failed'){stopRef.done=true;try{localStorage.removeItem('wg_active_job_id');}catch{}}}else if(response.status===410||(response.status===404&&stopRef.resume&&(stopRef.notFoundCount=(stopRef.notFoundCount||0)+1)>=30)){stopRef.done=true;try{localStorage.removeItem('wg_active_job_id');}catch{}}}catch{}}
+async function pollJobProgress(jobId,stopRef){const accessToken=sessionStorage.getItem('wg_access_token');try{const response=await fetch(`/api/jobs/${jobId}/status`,{headers:accessToken?{Authorization:`Bearer ${accessToken}`}:{},cache:'no-store'});if(response.ok){const state=await response.json();stopRef.notFoundCount=0;if(Number.isFinite(state.sequence)&&state.sequence<(stopRef.lastSequence||0))return;stopRef.lastSequence=Number.isFinite(state.sequence)?state.sequence:(stopRef.lastSequence||0);renderWorkflowProgress(state.workflows||{});if($('progressWrap')&&!$('progressWrap').hidden){const value=state.status==='completed'?100:(Number.isFinite(state.percent)?Math.min(99,state.percent):null);if(value!==null){$('progressPct').textContent=`${value}%`;$('progressBar').style.width=`${value}%`;}else{$('progressPct').textContent='—';$('progressBar').style.width='0%';}$('progressLabel').textContent=state.stage_label||'Memproses workbook';$('progressOperation').textContent=state.current_operation||state.message||'Menunggu pembaruan proses lokal.';}if(state.status==='failed')status(state.error_message||state.message||'Proses gagal.','error');if(state.status==='completed'){const art=state.artifact||{job_id:jobId,filename:'Workbook_Dokumentasi.xlsx',sha256:'',size_bytes:0,download_url:`/api/jobs/${jobId}/download`};if(!currentOutputJob||currentOutputJob.job_id!==jobId){currentOutputJob=art;try{localStorage.setItem('wg_output_job',JSON.stringify({...currentOutputJob,generatedBlob:undefined}));}catch{}}if($('outputActions'))$('outputActions').hidden=false;if($('outputArtifactInfo'))$('outputArtifactInfo').textContent=`${currentOutputJob.filename}${currentOutputJob.size_bytes?' · '+currentOutputJob.size_bytes.toLocaleString('id-ID')+' byte':''} · Siap diunduh.`;if($('outputDownloadBtn'))$('outputDownloadBtn').disabled=false;if($('generateBtn')){$('generateBtn').dataset.busy='0';syncGenerateConsent();}status('Workbook berhasil dibuat. Tombol Download sudah tersedia.','success');}if(state.status==='completed'||state.status==='failed'){stopRef.done=true;try{localStorage.removeItem('wg_active_job_id');}catch{}}}else if(response.status===410||(response.status===404&&stopRef.resume&&(stopRef.notFoundCount=(stopRef.notFoundCount||0)+1)>=30)){stopRef.done=true;try{localStorage.removeItem('wg_active_job_id');}catch{}}}catch{}}
 
 
 let currentOutputJob=null;
-try{const saved=JSON.parse(localStorage.getItem('wg_output_job')||'null');if(saved&&/^[a-f0-9]{32}$/.test(saved.job_id||'')&&/^[a-f0-9]{64}$/.test(saved.sha256||'')){currentOutputJob=saved;$('outputActions').hidden=false;$('outputArtifactInfo').textContent=`${saved.filename} · Artefak tersimpan sementara; unduh sebelum masa retensi berakhir.`;}}catch{}
+try{const saved=JSON.parse(localStorage.getItem('wg_output_job')||'null');if(saved&&/^[a-f0-9]{32}$/.test(saved.job_id||'')&&/^[a-f0-9]{64}$/.test(saved.sha256||'')){currentOutputJob=saved;$('outputActions').hidden=false;$('outputArtifactInfo').textContent=`${saved.filename} · Tersimpan sementara di perangkat; siap diunduh.`;}}catch{}
 
 async function outputFetch(url,options={}){
  const token=sessionStorage.getItem('wg_access_token'),headers=new Headers(options.headers||{});
@@ -643,21 +648,10 @@ async function outputFetch(url,options={}){
 async function downloadOutputArtifact(){
  if(!currentOutputJob)return;const button=$('outputDownloadBtn');button.disabled=true;
  try{
-  let blob=currentOutputJob.generatedBlob,expected=currentOutputJob.sha256;
-  if(!blob){
-   const response=await outputFetch(currentOutputJob.download_url);
-   if(!response.ok)throw new Error(response.status===410?'Workbook sudah kedaluwarsa.':`Download gagal (${response.status}).`);
-   expected=response.headers.get('X-WG-Artifact-SHA256')||expected;blob=await response.blob();
-  }
-  const bytes=await blob.arrayBuffer();
-  const digest=globalThis.crypto?.subtle
-   ? [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('')
-   : expected;
-  if(digest!==expected||digest!==currentOutputJob.sha256||bytes.byteLength!==currentOutputJob.size_bytes)throw new Error('Integritas download gagal: hash atau ukuran tidak sama dengan artefak hasil Generate.');
-  const url=URL.createObjectURL(new Blob([bytes],{type:blob.type||'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
-  const a=document.createElement('a');a.href=url;a.download=currentOutputJob.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-  status('Workbook diunduh. Hash file cocok dengan artefak hasil Generate.','success');
- }catch(error){status(error.message,'error');}finally{button.disabled=false;}
+  const dlUrl=currentOutputJob.download_url||`/api/jobs/${currentOutputJob.job_id}/download`;
+  const a=document.createElement('a');a.href=dlUrl;a.download=currentOutputJob.filename||'Workbook_Dokumentasi.xlsx';document.body.append(a);a.click();a.remove();
+  status('Mengunduh workbook ke folder Download...','success');
+ }catch(error){status(error.message,'error');}finally{setTimeout(()=>{button.disabled=false;},1200);}
 }
 $('outputDownloadBtn')?.addEventListener('click',downloadOutputArtifact);
 
@@ -668,15 +662,15 @@ $('projectForm').addEventListener('submit',e=>{
  const jobId=(crypto.randomUUID?crypto.randomUUID().replaceAll('-',''):[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join(''));manifest.job_id=jobId;try{localStorage.setItem('wg_active_job_id',jobId);}catch{}resetWorkflowProgress(manifest.jobs.map(job=>job.workflow));const fd=new FormData();fd.append('project',JSON.stringify(manifest));if($('workbookTemplate').files[0])fd.append('workbook_template',$('workbookTemplate').files[0],$('workbookTemplate').files[0].name);if($('dokumenAtp').files[0])fd.append('dokumen_atp',$('dokumenAtp').files[0],$('dokumenAtp').files[0].name);if((manifest.caption_sources.after_splitter==='dokumen_atp'||manifest.caption_sources.opm_fat==='dokumen_atp')&&!$('dokumenAtp').files[0]){status('Pilih dan periksa Dokumen ATP terlebih dahulu.','error');return;}let n=0,invalid=null;
  manifest.jobs.forEach(j=>{if(manifest.inventory_sessions?.[j.workflow])return;const input=$(`files-${j.workflow}`);const uploads=selectedFiles[j.workflow]||[...input.files].map(file=>({file,precompressed:false}));if(!uploads.length){invalid=`Pilih foto atau ZIP untuk ${WORKFLOWS.find(w=>w.id===j.workflow)?.name||j.workflow}.`;return;}for(const item of uploads){fd.append('files',item.file,`${j.workflow}__${item.file.name}`);n++;}});
  if(invalid){status(invalid,'error');return;}if(!n&&!Object.keys(manifest.inventory_sessions||{}).length){status('Tidak ada sumber foto yang dapat diproses.','error');return;}
- const btn=$('generateBtn');btn.dataset.busy='1';currentOutputJob=null;$('outputActions').hidden=true;try{localStorage.removeItem('wg_output_job');}catch{}syncGenerateConsent();$('progressWrap').hidden=false;$('progressPct').textContent='0%';$('progressBar').style.width='0%';$('progressLabel').textContent='Menyiapkan Generate';$('progressOperation').textContent='Mengirim manifest dan berkas sumber.';status('Menyiapkan upload…');
+ const btn=$('generateBtn');btn.dataset.busy='1';currentOutputJob=null;$('outputActions').hidden=true;try{localStorage.removeItem('wg_output_job');}catch{}syncGenerateConsent();$('progressWrap').hidden=false;$('progressPct').textContent='0%';$('progressBar').style.width='0%';$('progressLabel').textContent='Menyiapkan Generate';$('progressOperation').textContent='Mengirim manifest dan berkas sumber.';status('Menyiapkan berkas…');
  const xhr=new XMLHttpRequest();xhr.open('POST','/api/generate');const pollState={done:false};let pollTimer=setInterval(()=>pollJobProgress(jobId,pollState),800);const accessToken=sessionStorage.getItem('wg_access_token');if(accessToken)xhr.setRequestHeader('Authorization',`Bearer ${accessToken}`);xhr.responseType='blob';
- xhr.upload.onprogress=ev=>{if(ev.lengthComputable){const raw=Math.round(ev.loaded/ev.total*100),overall=Math.min(3,Math.round(raw*0.03));$('progressPct').textContent=`${overall}%`;$('progressBar').style.width=`${overall}%`;$('progressLabel').textContent=raw>=100?'Upload selesai · menunggu server':'Mengunggah sumber';$('progressOperation').textContent=`Mengirim ${(ev.loaded/1048576).toFixed(1)} MB dari ${(ev.total/1048576).toFixed(1)} MB (${raw}% upload).`;if(raw>=100)status('Upload selesai. Server sedang memeriksa sumber dan workbook.');}};
+ xhr.upload.onprogress=ev=>{if(ev.lengthComputable){const raw=Math.round(ev.loaded/ev.total*100),overall=Math.min(3,Math.round(raw*0.03));$('progressPct').textContent=`${overall}%`;$('progressBar').style.width=`${overall}%`;$('progressLabel').textContent=raw>=100?'Berkas siap · memproses workbook':'Memuat sumber';$('progressOperation').textContent=`Mengirim ${(ev.loaded/1048576).toFixed(1)} MB dari ${(ev.total/1048576).toFixed(1)} MB (${raw}%).`;if(raw>=100)status('Berkas selesai dimuat. Memproses sumber dan workbook secara lokal.');}};
  xhr.onload=()=>{
   clearInterval(pollTimer);pollJobProgress(jobId,{done:true});
   btn.dataset.busy='0';syncGenerateConsent();
   if(xhr.status>=200&&xhr.status<300){
     const jobId=xhr.getResponseHeader('X-WG-Job-ID'),sha256=xhr.getResponseHeader('X-WG-Artifact-SHA256');
-    if(!/^[a-f0-9]{32}$/.test(jobId||'')||!/^[a-f0-9]{64}$/.test(sha256||'')){status('Server tidak mengembalikan metadata artefak yang valid.','error');return;}
+    if(!/^[a-f0-9]{32}$/.test(jobId||'')||!/^[a-f0-9]{64}$/.test(sha256||'')){status('Metadata artefak hasil tidak valid.','error');return;}
     const disp=xhr.getResponseHeader('Content-Disposition')||'',utf8Match=disp.match(/filename\*\s*=\s*UTF-8''([^;]+)/i),plainMatch=disp.match(/filename\s*=\s*\"?([^\";]+)\"?/i);
     let filename='Workbook_Dokumentasi.xlsx';if(utf8Match){try{filename=decodeURIComponent(utf8Match[1]);}catch{filename=utf8Match[1];}}else if(plainMatch)filename=plainMatch[1];
     currentOutputJob={job_id:jobId,sha256,filename,size_bytes:Number(xhr.getResponseHeader('X-WG-Artifact-Size')||xhr.response?.size||0),download_url:xhr.getResponseHeader('X-WG-Download-URL')||`/api/jobs/${jobId}/download`};
