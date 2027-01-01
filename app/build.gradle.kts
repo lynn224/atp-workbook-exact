@@ -41,8 +41,9 @@ chaquopy {
         version = "3.11"
         buildPython("python3.11")
         pip {
-            install("fastapi")
-            install("uvicorn")
+            install("pydantic==1.10.13")
+            install("fastapi==0.99.1")
+            install("uvicorn==0.23.2")
             install("python-multipart")
             install("pillow")
             install("openpyxl")
