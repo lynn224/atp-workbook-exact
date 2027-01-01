@@ -121,7 +121,9 @@ def clone_worksheets(input_path: str | Path, output_path: str | Path, requests: 
             source_sheet_index += 1
         new_local_sheet_index = insert_index
         source_sheet = sheet_map[template_name]
-        new_sheet = f"xl/worksheets/sheet{_next_number(files, r'xl/worksheets/sheet(\d+)\.xml')}.xml"
+        _sheet_pat = r'xl/worksheets/sheet(\d+)\.xml'
+        _next_sheet_num = _next_number(files, _sheet_pat)
+        new_sheet = f"xl/worksheets/sheet{_next_sheet_num}.xml"
         sheet_root = _xml(files[source_sheet])
         new_rels = _xml(files[_rels_path(source_sheet)]) if _rels_path(source_sheet) in files else etree.Element(f"{{{NS['rel']}}}Relationships", nsmap={None: NS['rel']})
 

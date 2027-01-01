@@ -522,17 +522,34 @@ def inventory_session_photo(session_id: str, path: str, variant: str = "original
         stored=workdir/stored_name
         if not stored.is_file(): continue
         if stored.suffix.casefold()==".zip":
-            prefix=str(alias)+"/"
-            if rel.startswith(prefix):
-                member=rel[len(prefix):]
-                try:
-                    with zipfile.ZipFile(stored) as zf:
-                        info=zf.getinfo(member)
-                        if info.file_size>100*1024*1024: raise HTTPException(413,"Foto terlalu besar untuk preview")
-                        source_bytes=zf.read(info); filename=Path(member).name
-                except KeyError: continue
-                except zipfile.BadZipFile: raise HTTPException(422,"Arsip sumber rusak")
-                break
+            raw_alias = str(alias)
+            clean_stem = re.sub(r"^\d+_", "", Path(raw_alias).stem)
+            candidate_members = []
+            if rel.startswith(raw_alias + "/"):
+                candidate_members.append(rel[len(raw_alias)+1:])
+            if clean_stem and rel.startswith(clean_stem + "/"):
+                candidate_members.append(rel[len(clean_stem)+1:])
+            candidate_members.append(rel)
+            try:
+                with zipfile.ZipFile(stored) as zf:
+                    names = zf.namelist()
+                    norm_map = {n.replace("\\", "/"): n for n in names}
+                    hit = None
+                    for cand in candidate_members:
+                        if cand in norm_map:
+                            hit = norm_map[cand]; break
+                    if hit is None:
+                        rel_suffix = "/" + rel.lstrip("/")
+                        for n_norm, n_orig in norm_map.items():
+                            if n_norm == rel or n_norm.endswith(rel_suffix) or rel.endswith("/" + n_norm):
+                                hit = n_orig; break
+                    if hit is not None:
+                        info = zf.getinfo(hit)
+                        if info.file_size > 100*1024*1024: raise HTTPException(413,"Foto terlalu besar untuk preview")
+                        source_bytes = zf.read(info); filename = Path(hit).name
+                        break
+            except zipfile.BadZipFile:
+                raise HTTPException(422,"Arsip sumber rusak")
         elif rel in {str(alias), stored.name, stored_name, Path(str(alias)).name}:
             source_path=stored; filename=str(alias); break
     if source_path is not None:

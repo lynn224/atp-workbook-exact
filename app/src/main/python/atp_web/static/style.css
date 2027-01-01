@@ -358,3 +358,18 @@ input[type="file"]:focus-visible{outline:2px solid #7d9b7e;outline-offset:2px}
   justify-content: flex-end;
   gap: 10px;
 }
+
+/* Override kuat untuk WebView Android */
+details.inventory-collapse > summary,
+summary {
+  list-style: none !important;
+  list-style-type: none !important;
+}
+details.inventory-collapse > summary::-webkit-details-marker,
+details.inventory-collapse > summary::marker,
+summary::-webkit-details-marker,
+summary::marker {
+  display: none !important;
+  content: "" !important;
+  font-size: 0 !important;
+}
