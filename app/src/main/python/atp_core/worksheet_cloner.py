@@ -157,7 +157,8 @@ def clone_worksheets(input_path: str | Path, output_path: str | Path, requests: 
                 rel.set("Target", _target(new_sheet, new_drawing))
                 _ensure_override(content, new_drawing, "application/vnd.openxmlformats-officedocument.drawing+xml")
             elif rel_type.endswith("/printerSettings"):
-                new_printer = f"xl/printerSettings/printerSettings{_next_number(files, r'xl/printerSettings/printerSettings(\d+)\.bin')}.bin"
+                _new_printer_pat = r'xl/printerSettings/printerSettings(\d+)\.bin'
+                new_printer = f"xl/printerSettings/printerSettings{_next_number(files, _new_printer_pat)}.bin"
                 files[new_printer] = files[target_part]
                 rel.set("Target", _target(new_sheet, new_printer))
             elif rel_type.endswith("/hyperlink"):

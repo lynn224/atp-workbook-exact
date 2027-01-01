@@ -695,27 +695,29 @@ def _inventory_result_without_excluded(result: dict, excluded_paths: set[str]) -
     return result
 
 
-def _read_inventory_photo_bytes(metadata: dict, workdir: Path, relative_path: str) -> tuple[bytes, str]:
+def _read_inventory_photo_bytes(metadata: dict, workdir: Path, source_path: str) -> tuple[bytes, str]:
+    rel = str(source_path or "").replace("\", "/")
+    if rel.startswith("/") or ".." in Path(rel).parts:
+        raise HTTPException(400, "Path foto tidak valid")
     aliases = metadata.get("source_aliases", metadata.get("sources", []))
     for stored_name, alias in zip(metadata.get("sources", []), aliases):
         stored = workdir / stored_name
         if not stored.is_file():
             continue
         if stored.suffix.casefold() == ".zip":
-            prefix = str(alias) + "/"
-            if relative_path.startswith(prefix):
-                member = relative_path[len(prefix):]
-                with zipfile.ZipFile(stored) as archive:
-                    info = archive.getinfo(member)
-                    if info.file_size > 100 * 1024 * 1024:
-                        raise HTTPException(413, "Foto terlalu besar untuk diduplikasi.")
-                    return archive.read(info), Path(member).name
-        elif relative_path in {str(alias), stored.name, Path(str(alias)).name}:
-            if stored.stat().st_size > 100 * 1024 * 1024:
-                raise HTTPException(413, "Foto terlalu besar untuk diduplikasi.")
+            try:
+                with zipfile.ZipFile(stored) as zf:
+                    hit = _find_zip_member_flexible(zf, str(alias), rel)
+                    if hit is not None:
+                        info = zf.getinfo(hit)
+                        if info.file_size > 100 * 1024 * 1024:
+                            raise HTTPException(413, "Foto terlalu besar")
+                        return zf.read(info), Path(hit).name
+            except zipfile.BadZipFile:
+                raise HTTPException(422, "Arsip sumber rusak")
+        elif rel in {str(alias), stored.name, stored_name, Path(str(alias)).name}:
             return stored.read_bytes(), Path(str(alias)).name
-    raise HTTPException(404, "Sumber foto tidak ditemukan dalam sesi inventaris.")
-
+    raise HTTPException(404, "Foto sumber tidak ditemukan dalam sesi")
 
 def _merge_inventory_corrections(existing: dict, incoming: dict) -> dict:
     """Merge per-photo correction deltas without losing previously saved fields."""
