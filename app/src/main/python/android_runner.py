@@ -67,17 +67,32 @@ def is_port_open(port):
         return False
 
 def start_server(port=8765, data_dir=None):
+    global LAST_ERROR
     import os
+    os.umask(0o000)
+
     if data_dir:
         jobs_dir = os.path.join(data_dir, "data", "jobs")
         tmp_dir = os.path.join(data_dir, "tmp")
-        os.makedirs(jobs_dir, exist_ok=True)
-        os.makedirs(tmp_dir, exist_ok=True)
+        os.makedirs(jobs_dir, mode=0o777, exist_ok=True)
+        os.makedirs(tmp_dir, mode=0o777, exist_ok=True)
+        try:
+            os.chmod(data_dir, 0o777)
+            os.chmod(jobs_dir, 0o777)
+            os.chmod(tmp_dir, 0o777)
+        except OSError:
+            pass
         os.environ["ATP_WEB_JOB_DIR"] = jobs_dir
         os.environ["TMPDIR"] = tmp_dir
         os.environ["HOME"] = data_dir
         os.chdir(data_dir)
-    global LAST_ERROR
+
+    # Jika server sudah berjalan di background (misal habis tekan Back/keluar),
+    # langsung pakai kembali tanpa menyalakan thread Uvicorn baru.
+    if is_port_open(port):
+        LAST_ERROR = None
+        return f"http://127.0.0.1:{port}"
+
     LAST_ERROR = None
 
     def _run():

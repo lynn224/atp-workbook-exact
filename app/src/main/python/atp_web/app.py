@@ -24,7 +24,7 @@ API_TOKEN = os.getenv("ATP_WEB_API_TOKEN", "").strip()
 JOB_RETENTION_SECONDS = max(3600, int(os.getenv("ATP_WEB_JOB_RETENTION_HOURS", "24")) * 3600)
 JOB_MAX_AGE_SECONDS = max(JOB_RETENTION_SECONDS, int(os.getenv("ATP_WEB_JOB_MAX_AGE_HOURS", "72")) * 3600)
 UPLOAD_ROOT = JOB_ROOT / "upload_parts"
-UPLOAD_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
+UPLOAD_ROOT.mkdir(parents=True, exist_ok=True)
 UPLOAD_CHUNK_BYTES = max(1024 * 1024, min(16 * 1024 * 1024, int(os.getenv("ATP_WEB_UPLOAD_CHUNK_MB", "4")) * 1024 * 1024))
 UPLOAD_RETENTION_SECONDS = max(3600, int(os.getenv("ATP_WEB_UPLOAD_RETENTION_HOURS", "24")) * 3600)
 _UPLOAD_SALT_PATH = UPLOAD_ROOT / ".upload_salt"
@@ -302,7 +302,7 @@ async def init_resumable_upload(payload: dict):
         # Chunks and the atomically assembled final file coexist briefly.
         if shutil.disk_usage(JOB_ROOT).free - (2 * size) < MIN_FREE_DISK_BYTES:
             raise HTTPException(507, "Ruang penyimpanan server tidak cukup untuk upload dan finalisasi file dengan cadangan disk yang aman.")
-        (folder / "chunks").mkdir(parents=True, mode=0o700)
+        (folder / "chunks").mkdir(parents=True)
         meta = {"upload_id":upload_id,"filename":name,"size":size,"client_key_hash":client_key_hash,"created_at":time.time(),"completed":False}
         (folder / "upload.json").write_text(json.dumps(meta), encoding="utf-8")
         return {"upload_id":upload_id,"chunk_size":UPLOAD_CHUNK_BYTES,"received_chunks":[],"resumed":False,"completed":False}
@@ -419,7 +419,7 @@ async def preview_inventory_from_uploads(payload: dict):
         JOB_SEMAPHORE.release(); raise HTTPException(503, "Kapasitas pemrosesan penuh. Coba kembali beberapa saat lagi.", headers={"Retry-After":"15"})
     workdir = JOB_ROOT / ("inventory_" + uuid.uuid4().hex)
     try:
-        workdir.mkdir(parents=True, mode=0o700)
+        workdir.mkdir(parents=True)
         import shutil
         sources=[]; total_bytes=0; digest_targets={}
         for i, upload_id in enumerate(upload_ids, 1):
@@ -591,7 +591,7 @@ async def preview_inventory(
     workdir = JOB_ROOT / ("inventory_" + uuid.uuid4().hex)
     total_bytes = 0
     try:
-        workdir.mkdir(parents=True, exist_ok=False, mode=0o700)
+        workdir.mkdir(parents=True, exist_ok=False)
         try: os.chmod(workdir, 0o700)
         except OSError: pass
         sources = []
@@ -1192,7 +1192,7 @@ async def inspect_dokumen_atp(file: UploadFile = File(...)):
     if Path(name).suffix.casefold() != ".xlsx":
         raise HTTPException(422, "Dokumen ATP harus berupa .xlsx; file macro-enabled belum didukung.")
     temp_dir = JOB_ROOT / ("dokumen_atp_check_" + uuid.uuid4().hex)
-    temp_dir.mkdir(parents=True, exist_ok=False, mode=0o700)
+    temp_dir.mkdir(parents=True, exist_ok=False)
     try: os.chmod(temp_dir, 0o700)
     except OSError: pass
     target = temp_dir / "DOKUMEN_ATP.xlsx"
@@ -1463,7 +1463,7 @@ async def generate(project: str = Form(...), files: list[UploadFile] = File(defa
     files_by_workflow: dict[str,list[str]] = {}
     workdir_created = False
     try:
-        workdir.mkdir(parents=True, exist_ok=False, mode=0o700)
+        workdir.mkdir(parents=True, exist_ok=False)
         workdir_created = True
         try: os.chmod(workdir, 0o700)
         except OSError: pass
