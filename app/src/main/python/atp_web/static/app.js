@@ -601,8 +601,7 @@ function renderAtpCaptionGroups(host,groups,headingText){
 }
 function renderOpmAtpSourcePreview(){
  const host=document.querySelector('#card-opm_fat [data-opm-atp-preview]');if(!host)return;
- if(!dokumenAtpInspection){host.hidden=true;host.replaceChildren();return;}
- renderAtpCaptionGroups(host,buildAtpCaptionGroups(dokumenAtpInspection,false,true),'Rincian sumber Distribution untuk OPM FAT');
+ host.hidden=true;host.replaceChildren();
 }
 function renderDokumenAtpSummary(){
  const host=$('dokumenAtpSummary');if(!host)return;
