@@ -1028,7 +1028,9 @@ class ATPService:
                     progress_callback=progress_callback,
                 )
             except Exception as exc:
-                findings.append(Finding(code="OOXML_INJECTION_FAILED", message=str(exc), severity="error"))
+                import traceback
+                tb = traceback.format_exc()
+                findings.append(Finding(code="OOXML_INJECTION_FAILED", message=f"{exc}\n{tb}", severity="error"))
                 return {"output_file": None, "injected": 0, "findings": findings}
 
             # The bundled master template is visible in the pristine package so the workbook
