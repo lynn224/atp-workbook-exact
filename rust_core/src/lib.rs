@@ -90,12 +90,19 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
     let items: Vec<serde_json::Value> = photos
         .iter()
         .map(|ph| {
+            let fname = ph.name.split('/').last().unwrap_or(&ph.name);
+            let thumb = format!("/api/inventory/session/{}/photo?path={}", sid, ph.name);
             serde_json::json!({
-                "path": ph.name,
-                "name": ph.name.split('/').last().unwrap_or(&ph.name),
-                "size": ph.size,
                 "index": ph.index,
-                "thumbnail_url": format!("/api/inventory/session/{}/photo?name={}", sid, ph.name)
+                "path": ph.name,
+                "relative_path": ph.name,
+                "name": fname,
+                "filename": fname,
+                "size": ph.size,
+                "status": "ready",
+                "needs_review": false,
+                "group_code": "",
+                "thumbnail_url": thumb
             })
         })
         .collect();
@@ -109,6 +116,9 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
         "session_id": sid,
         "photo_count": count,
         "total_photos": count,
+        "ready": count,
+        "needs_review": 0,
+        "rejected": [],
         "items": items,
         "photos": items,
         "corrections": {}

@@ -70,7 +70,7 @@ class MainActivity : AppCompatActivity() {
                 if (path.startsWith("/api/inventory/session/") && path.endsWith("/photo")) {
                     val parts = path.split("/")
                     val sessionId = parts.getOrNull(4).orEmpty()
-                    val photoName = uri.getQueryParameter("name").orEmpty()
+                    val photoName = uri.getQueryParameter("path") ?: uri.getQueryParameter("name").orEmpty()
                     val bytes = NativeBridge.nativeGetThumbnail(sessionId, photoName)
                     if (bytes.isNotEmpty()) {
                         return WebResourceResponse("image/jpeg", null, ByteArrayInputStream(bytes))
