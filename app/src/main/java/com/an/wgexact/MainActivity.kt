@@ -2,34 +2,25 @@ package com.an.wgexact
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.app.DownloadManager
-import android.content.Context
-import android.os.Environment
-import android.webkit.URLUtil
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.webkit.DownloadListener
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import com.chaquo.python.PyObject
-import com.chaquo.python.Python
-import com.chaquo.python.android.AndroidPlatform
+import java.io.ByteArrayInputStream
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private val handler = Handler(Looper.getMainLooper())
-    private var serverUrl: String = "http://127.0.0.1:8765"
+    private val appHost = "appassets.androidplatform.net"
+    private val appOrigin = "https://$appHost"
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -57,13 +48,60 @@ class MainActivity : AppCompatActivity() {
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
-            allowFileAccess = true
+            allowFileAccess = false
             allowContentAccess = true
             cacheMode = WebSettings.LOAD_NO_CACHE
         }
         webView.clearCache(true)
+        webView.addJavascriptInterface(NativeBridge, "NativeBridge")
 
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView?,
+                request: WebResourceRequest?
+            ): WebResourceResponse? {
+                val uri = request?.url ?: return null
+                if (uri.host != appHost) return null
+
+                val path = uri.path ?: "/"
+
+                // Thumbnail foto langsung dari Rust JNI tanpa HTTP
+                if (path.startsWith("/api/inventory/session/") && path.endsWith("/photo")) {
+                    val parts = path.split("/")
+                    val sessionId = parts.getOrNull(4).orEmpty()
+                    val photoName = uri.getQueryParameter("name").orEmpty()
+                    val bytes = NativeBridge.nativeGetThumbnail(sessionId, photoName)
+                    if (bytes.isNotEmpty()) {
+                        return WebResourceResponse("image/jpeg", null, ByteArrayInputStream(bytes))
+                    }
+                    return WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
+                }
+
+                // Sajikan aset statis langsung dari assets/web/
+                val assetPath = when {
+                    path == "/" || path == "/index.html" -> "web/index.html"
+                    path.startsWith("/static/") -> "web/" + path.removePrefix("/static/")
+                    else -> "web/" + path.trimStart('/')
+                }
+
+                return try {
+                    val stream = assets.open(assetPath)
+                    val mime = when {
+                        assetPath.endsWith(".html") -> "text/html"
+                        assetPath.endsWith(".css") -> "text/css"
+                        assetPath.endsWith(".js") -> "application/javascript"
+                        assetPath.endsWith(".png") -> "image/png"
+                        assetPath.endsWith(".jpg") || assetPath.endsWith(".jpeg") -> "image/jpeg"
+                        assetPath.endsWith(".svg") -> "image/svg+xml"
+                        else -> "application/octet-stream"
+                    }
+                    WebResourceResponse(mime, "UTF-8", stream)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+        }
+
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 vw: WebView?,
@@ -80,97 +118,14 @@ class MainActivity : AppCompatActivity() {
                 return true
             }
         }
-        webView.setDownloadListener(DownloadListener { dlUrl, userAgent, contentDisposition, mimetype, _ ->
-            try {
-                val filename = run {
-                    var parsed: String? = null
-                    if (!contentDisposition.isNullOrBlank()) {
-                        val utf8 = Regex("filename\\*\\s*=\\s*(?:UTF-8''|utf-8'')([^;]+)").find(contentDisposition)
-                        val plain = Regex("filename\\s*=\\s*\"?([^\";]+)\"?").find(contentDisposition)
-                        parsed = when {
-                            utf8 != null -> try { java.net.URLDecoder.decode(utf8.groupValues[1].trim(), "UTF-8") } catch (_: Exception) { utf8.groupValues[1].trim() }
-                            plain != null -> plain.groupValues[1].trim()
-                            else -> null
-                        }
-                    }
-                    val clean = parsed?.replace(Regex("[\\\\/:*?\"<>|]"), "_")?.trim().orEmpty()
-                    if (clean.isNotEmpty() && clean != "download") clean
-                    else URLUtil.guessFileName(dlUrl, contentDisposition, mimetype)
-                }
-                if (dlUrl.startsWith("http://") || dlUrl.startsWith("https://")) {
-                    val req = DownloadManager.Request(Uri.parse(dlUrl)).apply {
-                        setMimeType(mimetype)
-                        addRequestHeader("User-Agent", userAgent)
-                        setTitle(filename)
-                        setDescription("Mengunduh file workbook...")
-                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
-                    }
-                    val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                    dm.enqueue(req)
-                    Toast.makeText(this, "Mengunduh $filename ke folder Download...", Toast.LENGTH_LONG).show()
-                } else {
-                    Toast.makeText(this, "URL unduhan tidak didukung: $dlUrl", Toast.LENGTH_SHORT).show()
-                }
-            } catch (e: Exception) {
-                Toast.makeText(this, "Gagal mengunduh: ${e.message}", Toast.LENGTH_LONG).show()
-            }
-        })
 
-        webView.loadData("<h3>Menyiapkan aplikasi...</h3>", "text/html", "UTF-8")
-
-        val svcIntent = Intent(this, LocalServerService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            startForegroundService(svcIntent)
-        } else {
-            startService(svcIntent)
-        }
-
-        if (!Python.isStarted()) {
-            Python.start(AndroidPlatform(this))
-        }
-        val runner = Python.getInstance().getModule("android_runner")
-        serverUrl = runner.callAttr("start_server", 8765, filesDir.absolutePath).toString()
-
-        pollServer(runner, serverUrl, 0)
-    }
-
-    private fun pollServer(runner: PyObject, url: String, attempt: Int) {
-        val status = runner.callAttr("get_status", 8765).toString()
-        when {
-            status == "READY" -> {
-                webView.clearCache(true)
-                webView.loadUrl(url)
-            }
-            status.startsWith("ERROR:") -> {
-                val err = status.removePrefix("ERROR:").replace("<", "&lt;").replace(">", "&gt;")
-                webView.loadData("<h3>Aplikasi Gagal Dimulai</h3><pre style='font-size:11px;white-space:pre-wrap;'>$err</pre>", "text/html", "UTF-8")
-            }
-            attempt < 40 -> handler.postDelayed({ pollServer(runner, url, attempt + 1) }, 500)
-            else -> webView.loadData("<h3>Waktu tunggu habis saat menyiapkan aplikasi</h3>", "text/html", "UTF-8")
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        val current = webView.url ?: ""
-        if (current.isEmpty() || current.startsWith("data:")) {
-            if (Python.isStarted()) {
-                val runner = Python.getInstance().getModule("android_runner")
-                if (runner.callAttr("get_status", 8765).toString() == "READY") {
-                    webView.loadUrl(serverUrl)
-                }
-            }
-        }
+        webView.loadUrl("$appOrigin/index.html")
     }
 
     override fun onBackPressed() {
         val current = webView.url ?: ""
-        if (current.startsWith(serverUrl)) {
-            val backList = webView.copyBackForwardList()
-            val prevIndex = backList.currentIndex - 1
-            val prevUrl = if (prevIndex >= 0) backList.getItemAtIndex(prevIndex)?.url ?: "" else ""
-            if (prevIndex >= 0 && !prevUrl.startsWith("data:")) {
+        if (current.startsWith(appOrigin)) {
+            if (webView.canGoBack()) {
                 webView.goBack()
             } else {
                 moveTaskToBack(true)
