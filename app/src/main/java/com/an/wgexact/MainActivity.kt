@@ -11,9 +11,12 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import java.io.FileInputStream
 
 class MainActivity : AppCompatActivity() {
 
@@ -56,6 +59,20 @@ class MainActivity : AppCompatActivity() {
         NativeBridge.attachContext(this)
         webView.addJavascriptInterface(NativeBridge, "NativeBridge")
 
+        webView.setDownloadListener { url, _, _, _, _ ->
+            val m = Regex("/api/jobs/([^/]+)/download").find(url)
+            if (m != null) {
+                val jobId = m.groupValues[1]
+                val res = JSONObject(NativeBridge.saveOutputToDownloads(jobId))
+                val msg = if (res.optBoolean("ok", false)) {
+                    "Tersimpan di ${res.optString("location", "Download")}"
+                } else {
+                    "Gagal menyimpan: ${res.optString("detail", "unknown")}"
+                }
+                runOnUiThread { Toast.makeText(this, msg, Toast.LENGTH_LONG).show() }
+            }
+        }
+
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
                 view: WebView?,
@@ -65,6 +82,25 @@ class MainActivity : AppCompatActivity() {
                 if (uri.host != appHost) return null
 
                 val path = uri.path ?: "/"
+
+                // Download hasil XLSX langsung dari cacheDir
+                val dlMatch = Regex("^/api/jobs/([^/]+)/download$").find(path)
+                if (dlMatch != null) {
+                    val jobId = dlMatch.groupValues[1]
+                    val art = NativeBridge.getOutputArtifact(jobId)
+                    if (art != null && art.first.exists()) {
+                        val headers = mapOf("Content-Disposition" to "attachment; filename=\"${art.second}\"")
+                        return WebResourceResponse(
+                            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            null,
+                            200,
+                            "OK",
+                            headers,
+                            FileInputStream(art.first)
+                        )
+                    }
+                    return WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, ByteArrayInputStream(ByteArray(0)))
+                }
 
                 // Thumbnail foto langsung dari Rust JNI tanpa HTTP
                 if (path.startsWith("/api/inventory/session/") && path.endsWith("/photo")) {

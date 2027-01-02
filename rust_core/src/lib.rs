@@ -222,3 +222,59 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeInspectXlsx(
     let json = serde_json::to_string(&result).unwrap_or_else(|e| json_err(&e.to_string()));
     env.new_string(json).unwrap().into_raw()
 }
+
+
+#[no_mangle]
+pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeGenerateWorkbook(
+    mut env: JNIEnv,
+    _class: JClass,
+    job_id: JString,
+    template_path: JString,
+    output_path: JString,
+    manifest_json: JString,
+) -> jstring {
+    let jid: String = env.get_string(&job_id).map(|s| s.into()).unwrap_or_default();
+    let tpath: String = env.get_string(&template_path).map(|s| s.into()).unwrap_or_default();
+    let opath: String = env.get_string(&output_path).map(|s| s.into()).unwrap_or_default();
+    let mjson: String = env.get_string(&manifest_json).map(|s| s.into()).unwrap_or_default();
+
+    if let Ok(mut st) = STATE.lock() {
+        st.last_job_status = serde_json::json!({
+            "ok": true,
+            "job_id": jid,
+            "status": "running",
+            "percent": 35,
+            "stage_label": "Menyusun workbook di Rust Core",
+            "current_operation": "Membaca template dan mengisi identitas proyek."
+        })
+        .to_string();
+    }
+
+    let result = ooxml::generate_workbook(&tpath, &opath, &mjson);
+
+    if let Ok(mut st) = STATE.lock() {
+        if result.ok {
+            st.last_job_status = serde_json::json!({
+                "ok": true,
+                "job_id": jid,
+                "status": "completed",
+                "percent": 100,
+                "stage_label": "Selesai",
+                "current_operation": "Workbook berhasil dibuat dan diverifikasi SHA-256."
+            })
+            .to_string();
+        } else {
+            st.last_job_status = serde_json::json!({
+                "ok": false,
+                "job_id": jid,
+                "status": "failed",
+                "percent": 0,
+                "error_message": result.error.clone().unwrap_or_else(|| "Generate gagal".to_string())
+            })
+            .to_string();
+        }
+    }
+
+    let json = serde_json::to_string(&result).unwrap_or_else(|e| json_err(&e.to_string()));
+    env.new_string(json).unwrap().into_raw()
+}
