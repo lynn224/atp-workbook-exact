@@ -3,6 +3,7 @@
   const origFetch = window.fetch.bind(window);
   const OrigXHR = window.XMLHttpRequest;
   const uploadMeta = {};
+  const sessions = {};
 
   function jsonResponse(obj, status = 200) {
     return new Response(JSON.stringify(obj), {
@@ -25,7 +26,7 @@
   }
 
   async function uploadSingleFileToNative(file) {
-    const initRes = JSON.parse(window.NativeBridge.initUpload(file.name || "template.xlsx"));
+    const initRes = JSON.parse(window.NativeBridge.initUpload(file.name || "file.bin"));
     if (!initRes.ok) throw new Error(initRes.detail || "Gagal init upload file");
     const chunkSize = initRes.chunk_size || 1048576;
     const total = Math.max(1, Math.ceil(file.size / chunkSize));
@@ -37,7 +38,17 @@
     }
     const done = JSON.parse(window.NativeBridge.completeUpload(initRes.upload_id));
     if (!done.ok) throw new Error(done.detail || "Gagal finalisasi file");
-    return initRes.upload_id;
+    return { uploadId: initRes.upload_id, path: done.path };
+  }
+
+  function recalcSession(sess) {
+    const items = sess.items || [];
+    sess.photos = items;
+    sess.total_photos = items.length;
+    sess.photo_count = items.length;
+    sess.needs_review = items.filter(it => it.needs_review).length;
+    sess.ready = items.length - sess.needs_review;
+    return sess;
   }
 
   // --- Intercept XMLHttpRequest khusus untuk POST /api/generate ---
@@ -73,11 +84,8 @@
   };
 
   NativeXHR.prototype.setRequestHeader = function (k, v) {
-    if (this._native) {
-      this._headers[k] = v;
-    } else if (this._real) {
-      this._real.setRequestHeader(k, v);
-    }
+    if (this._native) this._headers[k] = v;
+    else if (this._real) this._real.setRequestHeader(k, v);
   };
 
   NativeXHR.prototype.getResponseHeader = function (name) {
@@ -112,7 +120,8 @@
           if (typeof p === "string") projectJson = p;
           const tpl = body.get("workbook_template");
           if (tpl instanceof File && tpl.size > 0) {
-            templateUploadId = await uploadSingleFileToNative(tpl);
+            const up = await uploadSingleFileToNative(tpl);
+            templateUploadId = up.uploadId;
           }
         }
 
@@ -162,29 +171,19 @@
   window.fetch = async function (input, init) {
     const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
     let path = urlStr;
-    try {
-      path = new URL(urlStr, window.location.origin).pathname;
-    } catch (_) {}
+    try { path = new URL(urlStr, window.location.origin).pathname; } catch (_) {}
 
-    if (path === "/api/health") {
-      return jsonResponse(JSON.parse(window.NativeBridge.health()));
-    }
-    if (path === "/api/auth/status") {
-      return jsonResponse({ ok: true, required: false, authenticated: true });
-    }
-    if (path === "/api/config/schema") {
-      return jsonResponse({ groups: [] });
-    }
-    if (path === "/api/config/default") {
-      return jsonResponse({});
-    }
-    if (path === "/api/template/catalog") {
-      return jsonResponse({ pole_templates: [] });
-    }
+    if (path === "/api/health") return jsonResponse(JSON.parse(window.NativeBridge.health()));
+    if (path === "/api/auth/status") return jsonResponse({ ok: true, required: false, authenticated: true });
+    if (path === "/api/config/schema") return jsonResponse({ groups: [] });
+    if (path === "/api/config/default") return jsonResponse({});
+    if (path === "/api/config/profile") return jsonResponse({ ok: true });
+    if (path === "/api/template/catalog") return jsonResponse({ pole_templates: [] });
 
+    // --- Upload resumable lokal ---
     if (path === "/api/upload/init") {
       const body = init && init.body ? JSON.parse(init.body) : {};
-      const res = JSON.parse(window.NativeBridge.initUpload(body.filename || "upload.zip"));
+      const res = JSON.parse(window.NativeBridge.initUpload(body.filename || "upload.bin"));
       if (res.upload_id) {
         uploadMeta[res.upload_id] = { expectedSize: Number(body.size || 0), path: null, actualSize: 0 };
       }
@@ -196,13 +195,9 @@
       const uploadId = chunkMatch[1];
       const chunkIndex = parseInt(chunkMatch[2], 10);
       let blob;
-      if (init && init.body instanceof Blob) {
-        blob = init.body;
-      } else if (init && init.body instanceof ArrayBuffer) {
-        blob = new Blob([init.body]);
-      } else {
-        blob = await new Response(init.body).blob();
-      }
+      if (init && init.body instanceof Blob) blob = init.body;
+      else if (init && init.body instanceof ArrayBuffer) blob = new Blob([init.body]);
+      else blob = await new Response(init.body).blob();
       const b64 = await blobToBase64(blob);
       const res = JSON.parse(window.NativeBridge.writeChunkBase64(uploadId, chunkIndex, b64));
       return jsonResponse(res, res.ok ? 200 : 500);
@@ -218,52 +213,118 @@
       return jsonResponse(res, res.ok ? 200 : 500);
     }
 
+    // --- Inventory preview (ZIP + foto satuan sekaligus) ---
     if (path === "/api/inventory/preview-upload") {
       const body = init && init.body ? JSON.parse(init.body) : {};
       const uploadIds = body.upload_ids || [];
-      const firstId = uploadIds[0];
-      const meta = firstId ? uploadMeta[firstId] : null;
-      if (!meta || !meta.path) {
-        return jsonResponse({ ok: false, detail: "File ZIP belum selesai digabungkan." }, 400);
-      }
-      if (meta.expectedSize > 0 && meta.actualSize > 0 && meta.expectedSize !== meta.actualSize) {
-        return jsonResponse({
-          ok: false,
-          detail: `Ukuran ZIP tidak cocok (diterima ${meta.actualSize} byte, seharusnya ${meta.expectedSize} byte).`
-        }, 400);
+      const paths = uploadIds.map(id => uploadMeta[id] && uploadMeta[id].path).filter(Boolean);
+      if (!paths.length) {
+        return jsonResponse({ ok: false, detail: "Berkas sumber belum selesai digabungkan." }, 400);
       }
       const sessionId = "sess-" + Date.now();
-      const res = JSON.parse(window.NativeBridge.scanZip(sessionId, meta.path));
+      const res = JSON.parse(window.NativeBridge.scanZip(sessionId, JSON.stringify(paths)));
       if (!res.ok) {
-        return jsonResponse({
-          ok: false,
-          detail: `${res.error || "Scan ZIP gagal"} (size=${meta.actualSize || 0} byte)`
-        }, 400);
+        return jsonResponse({ ok: false, detail: res.error || "Pemeriksaan foto gagal" }, 400);
       }
-      return jsonResponse(res, 200);
+      sessions[sessionId] = recalcSession(res);
+      return jsonResponse(sessions[sessionId], 200);
     }
 
     if (path.startsWith("/api/inventory/progress/")) {
       return jsonResponse({ status: "completed", percent: 100, stage_label: "Selesai", message: "Dipindai dengan Rust Core" });
     }
 
-    if (path.startsWith("/api/inventory/session/")) {
-      return jsonResponse({ ok: false, detail: "Sesi belum tersedia" }, 404);
+    // --- Inventory session: corrections, delete, duplicate, get ---
+    const corrMatch = path.match(/^\/api\/inventory\/session\/([^/]+)\/corrections$/);
+    if (corrMatch) {
+      const sid = corrMatch[1];
+      const sess = sessions[sid];
+      if (!sess) return jsonResponse({ ok: false, detail: "Sesi inventaris tidak ditemukan." }, 404);
+      const body = init && init.body ? JSON.parse(init.body) : {};
+      const corr = body.corrections || {};
+      sess.corrections = { ...(sess.corrections || {}), ...corr };
+      for (const item of (sess.items || [])) {
+        const c = sess.corrections[item.relative_path] || sess.corrections[item.path];
+        if (c) {
+          if (c.group_code !== undefined) item.group_code = c.group_code;
+          if (c.status !== undefined) item.status = c.status;
+          if (c.order !== undefined) item.order = c.order;
+          item.needs_review = false;
+        }
+      }
+      return jsonResponse(recalcSession(sess), 200);
+    }
+
+    const delMatch = path.match(/^\/api\/inventory\/session\/([^/]+)\/photos\/delete$/);
+    if (delMatch) {
+      const sid = delMatch[1];
+      const sess = sessions[sid];
+      if (!sess) return jsonResponse({ ok: false, detail: "Sesi inventaris tidak ditemukan." }, 404);
+      const body = init && init.body ? JSON.parse(init.body) : {};
+      const delSet = new Set(body.paths || []);
+      sess.items = (sess.items || []).filter(it => !delSet.has(it.relative_path) && !delSet.has(it.path));
+      return jsonResponse(recalcSession(sess), 200);
+    }
+
+    const dupMatch = path.match(/^\/api\/inventory\/session\/([^/]+)\/photos\/duplicate$/);
+    if (dupMatch) {
+      const sid = dupMatch[1];
+      const sess = sessions[sid];
+      if (!sess) return jsonResponse({ ok: false, detail: "Sesi inventaris tidak ditemukan." }, 404);
+      const body = init && init.body ? JSON.parse(init.body) : {};
+      const src = (sess.items || []).find(it => it.relative_path === body.path || it.path === body.path);
+      if (!src) return jsonResponse({ ok: false, detail: "Foto sumber tidak ditemukan." }, 404);
+      const count = Math.max(1, Number(body.count || 1));
+      for (let i = 0; i < count; i++) {
+        const copyPath = `${src.relative_path}#dup${Date.now()}_${i}`;
+        sess.items.push({ ...src, path: copyPath, relative_path: copyPath, group_code: body.target_group || src.group_code });
+      }
+      return jsonResponse(recalcSession(sess), 200);
+    }
+
+    const getSessMatch = path.match(/^\/api\/inventory\/session\/([^/]+)$/);
+    if (getSessMatch) {
+      const sess = sessions[getSessMatch[1]];
+      if (!sess) return jsonResponse({ ok: false, detail: "Sesi tidak ditemukan" }, 404);
+      return jsonResponse(sess, 200);
+    }
+
+    // --- Template inspect via Rust OOXML ---
+    if (path === "/api/template/inspect" && init && init.body instanceof FormData) {
+      try {
+        const file = init.body.get("file");
+        if (!(file instanceof File)) return jsonResponse({ ok: false, detail: "File template kosong" }, 400);
+        const up = await uploadSingleFileToNative(file);
+        const res = JSON.parse(window.NativeBridge.inspectXlsx(up.path));
+        if (!res.ok) return jsonResponse({ ok: false, detail: res.error || "Template tidak valid" }, 400);
+        return jsonResponse({
+          ok: true,
+          sheets: res.sheets || [],
+          template_capacity: res.media_count || 0,
+          message: "Diperiksa oleh Rust OOXML."
+        }, 200);
+      } catch (e) {
+        return jsonResponse({ ok: false, detail: String(e.message || e) }, 400);
+      }
+    }
+
+    // --- Captions parse (TXT/CSV lokal) ---
+    if (path === "/api/captions/parse" && init && init.body instanceof FormData) {
+      const file = init.body.get("file");
+      if (!(file instanceof File)) return jsonResponse({ ok: false, detail: "File caption kosong" }, 400);
+      const text = await file.text();
+      const lines = text.split(/\r?\n/);
+      const emptyPositions = [];
+      lines.forEach((l, idx) => { if (!l.trim()) emptyPositions.push(idx + 1); });
+      return jsonResponse({ ok: true, captions: lines, count: lines.length, empty_positions: emptyPositions }, 200);
     }
 
     if (path.startsWith("/api/jobs/") && path.endsWith("/status")) {
       return jsonResponse(JSON.parse(window.NativeBridge.getJobStatus()));
     }
 
-    if (
-      path.startsWith("/api/template/") ||
-      path.startsWith("/api/config/") ||
-      path.startsWith("/api/captions/")
-    ) {
-      return jsonResponse({
-        ok: false,
-        detail: `Endpoint ${path} sedang dalam tahap porting ke Rust Core (native-rust).`
-      }, 501);
+    if (path.startsWith("/api/captions/dokumen-atp/")) {
+      return jsonResponse({ ok: false, detail: "Inspeksi Dokumen ATP otomatis sedang dalam tahap porting ke Rust." }, 501);
     }
 
     return origFetch(input, init);
