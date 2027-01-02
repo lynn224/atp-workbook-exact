@@ -33,6 +33,7 @@ object NativeBridge {
     external fun nativeGetThumbnail(sessionId: String, photoName: String): ByteArray
     external fun nativeGetJobStatus(): String
     external fun nativeInspectXlsx(xlsxPath: String): String
+    external fun nativeApplyCorrections(sessionId: String, correctionsJson: String): String
     external fun nativeGenerateWorkbook(
         jobId: String,
         templatePath: String,
@@ -51,6 +52,9 @@ object NativeBridge {
 
     @JavascriptInterface
     fun inspectXlsx(xlsxPath: String): String = nativeInspectXlsx(xlsxPath)
+
+    @JavascriptInterface
+    fun applyCorrections(sessionId: String, correctionsJson: String): String = nativeApplyCorrections(sessionId, correctionsJson)
 
     @JavascriptInterface
     fun initUpload(filename: String): String {

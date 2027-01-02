@@ -387,3 +387,50 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeGenerateWorkbook(
     let json = serde_json::to_string(&result).unwrap_or_else(|e| json_err(&e.to_string()));
     env.new_string(json).unwrap().into_raw()
 }
+
+
+#[no_mangle]
+pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeApplyCorrections(
+    mut env: JNIEnv,
+    _class: JClass,
+    session_id: JString,
+    corrections_json: JString,
+) -> jstring {
+    let sid: String = env.get_string(&session_id).map(|s| s.into()).unwrap_or_default();
+    let cjson: String = env.get_string(&corrections_json).map(|s| s.into()).unwrap_or_default();
+    let corr_val: serde_json::Value = match serde_json::from_str(&cjson) {
+        Ok(v) => v,
+        Err(e) => return env.new_string(json_err(&format!("JSON koreksi tidak valid: {}", e))).unwrap().into_raw(),
+    };
+    let mut updated = 0usize;
+    if let Ok(mut st) = STATE.lock() {
+        if let Some(list) = st.sessions.get_mut(&sid) {
+            if let Some(map) = corr_val.as_object() {
+                for ph in list.iter_mut() {
+                    if let Some(c) = map.get(&ph.name) {
+                        if let Some(g) = c.get("group_code").and_then(|x| x.as_str()) {
+                            let trimmed = g.trim().to_uppercase();
+                            if !trimmed.is_empty() {
+                                ph.group_code = trimmed;
+                            }
+                        }
+                        if let Some(s) = c.get("status").and_then(|x| x.as_str()) {
+                            let trimmed = s.trim().to_uppercase();
+                            if !trimmed.is_empty() {
+                                ph.status = trimmed;
+                            }
+                        }
+                        if let Some(sn) = c.get("sheet_number").and_then(|x| x.as_u64()) {
+                            if sn >= 1 {
+                                ph.sheet_number = Some(sn as usize);
+                            }
+                        }
+                        updated += 1;
+                    }
+                }
+            }
+        }
+    }
+    let res = serde_json::json!({ "ok": true, "updated": updated }).to_string();
+    env.new_string(res).unwrap().into_raw()
+}

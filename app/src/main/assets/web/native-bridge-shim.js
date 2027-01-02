@@ -252,6 +252,7 @@
           item.needs_review = false;
         }
       }
+      if (window.NativeBridge.applyCorrections) { try { window.NativeBridge.applyCorrections(sid, JSON.stringify(sess.corrections || {})); } catch (_) {} }
       return jsonResponse(recalcSession(sess), 200);
     }
 
