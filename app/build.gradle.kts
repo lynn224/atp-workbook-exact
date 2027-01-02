@@ -1,7 +1,6 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("com.chaquo.python")
 }
 
 android {
@@ -33,22 +32,6 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
-    }
-}
-
-chaquopy {
-    defaultConfig {
-        version = "3.11"
-        buildPython("python3.11")
-        pip {
-            install("pydantic==1.10.13")
-            install("fastapi==0.99.1")
-            install("uvicorn==0.23.2")
-            install("python-multipart")
-            install("pillow")
-            install("openpyxl")
-            install("lxml")
-        }
     }
 }
 
