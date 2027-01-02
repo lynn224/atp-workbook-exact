@@ -53,6 +53,7 @@ class MainActivity : AppCompatActivity() {
             cacheMode = WebSettings.LOAD_NO_CACHE
         }
         webView.clearCache(true)
+        NativeBridge.attachContext(this)
         webView.addJavascriptInterface(NativeBridge, "NativeBridge")
 
         webView.webViewClient = object : WebViewClient() {

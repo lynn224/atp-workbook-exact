@@ -87,6 +87,19 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
     }
 
     let count = photos.len();
+    let items: Vec<serde_json::Value> = photos
+        .iter()
+        .map(|ph| {
+            serde_json::json!({
+                "path": ph.name,
+                "name": ph.name.split('/').last().unwrap_or(&ph.name),
+                "size": ph.size,
+                "index": ph.index,
+                "thumbnail_url": format!("/api/inventory/session/{}/photo?name={}", sid, ph.name)
+            })
+        })
+        .collect();
+
     if let Ok(mut st) = STATE.lock() {
         st.sessions.insert(sid.clone(), (path, photos));
     }
@@ -94,7 +107,11 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
     let res = serde_json::json!({
         "ok": true,
         "session_id": sid,
-        "photo_count": count
+        "photo_count": count,
+        "total_photos": count,
+        "items": items,
+        "photos": items,
+        "corrections": {}
     })
     .to_string();
     env.new_string(res).unwrap().into_raw()
