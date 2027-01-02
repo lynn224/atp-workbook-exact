@@ -222,7 +222,7 @@
         return jsonResponse({ ok: false, detail: "Berkas sumber belum selesai digabungkan." }, 400);
       }
       const sessionId = "sess-" + Date.now();
-      const res = JSON.parse(window.NativeBridge.scanZip(sessionId, JSON.stringify(paths)));
+      const res = JSON.parse(window.NativeBridge.scanZip(sessionId, JSON.stringify({ workflow: body.workflow || "pole", paths })));
       if (!res.ok) {
         return jsonResponse({ ok: false, detail: res.error || "Pemeriksaan foto gagal" }, 400);
       }

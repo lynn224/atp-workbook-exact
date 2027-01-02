@@ -1,4 +1,6 @@
+mod classify;
 mod ooxml;
+
 use jni::objects::{JClass, JString};
 use jni::sys::{jbyteArray, jstring};
 use jni::JNIEnv;
@@ -11,12 +13,16 @@ use std::sync::Mutex;
 use zip::ZipArchive;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-struct PhotoEntry {
-    index: usize,
-    name: String,
-    size: u64,
-    source_path: String,
-    in_zip: bool,
+pub struct PhotoEntry {
+    pub index: usize,
+    pub name: String,
+    pub size: u64,
+    pub source_path: String,
+    pub in_zip: bool,
+    pub workflow: String,
+    pub group_code: String,
+    pub status: String,
+    pub sheet_number: Option<usize>,
 }
 
 #[derive(Debug, Default)]
@@ -72,15 +78,30 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
         Ok(s) => s.into(),
         Err(e) => return env.new_string(json_err(&e.to_string())).unwrap().into_raw(),
     };
-    let raw_paths: String = match env.get_string(&zip_path) {
+    let raw_input: String = match env.get_string(&zip_path) {
         Ok(s) => s.into(),
         Err(e) => return env.new_string(json_err(&e.to_string())).unwrap().into_raw(),
     };
 
-    let paths: Vec<String> = if raw_paths.trim_start().starts_with('[') {
-        serde_json::from_str(&raw_paths).unwrap_or_else(|_| vec![raw_paths.clone()])
+    // Bisa menerima JSON array path atau object { workflow, paths }
+    let (workflow, paths): (String, Vec<String>) = if raw_input.trim_start().starts_with('{') {
+        let v: serde_json::Value = serde_json::from_str(&raw_input).unwrap_or_default();
+        let wf = v.get("workflow").and_then(|x| x.as_str()).unwrap_or("pole").to_string();
+        let ps = v
+            .get("paths")
+            .and_then(|x| x.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|i| i.as_str().map(|s| s.to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        (wf, ps)
+    } else if raw_input.trim_start().starts_with('[') {
+        let ps = serde_json::from_str(&raw_input).unwrap_or_else(|_| vec![raw_input.clone()]);
+        ("pole".to_string(), ps)
     } else {
-        vec![raw_paths]
+        ("pole".to_string(), vec![raw_input])
     };
 
     let mut photos: Vec<PhotoEntry> = Vec::new();
@@ -107,12 +128,17 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
                     if entry.is_file() {
                         let name = entry.name().to_string();
                         if !name.contains("__MACOSX/") && is_image_name(&name) {
+                            let cls = classify::classify_photo(&workflow, &name);
                             photos.push(PhotoEntry {
                                 index: photos.len(),
                                 name,
                                 size: entry.size(),
                                 source_path: path.clone(),
                                 in_zip: true,
+                                workflow: workflow.clone(),
+                                group_code: cls.group_code.unwrap_or_default(),
+                                status: cls.status.unwrap_or_default(),
+                                sheet_number: cls.sheet_number,
                             });
                         }
                     }
@@ -121,12 +147,17 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
         } else if is_image_name(&path) {
             let meta_size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
             let fname = path.split('/').last().unwrap_or(&path).to_string();
+            let cls = classify::classify_photo(&workflow, &fname);
             photos.push(PhotoEntry {
                 index: photos.len(),
                 name: fname,
                 size: meta_size,
                 source_path: path,
                 in_zip: false,
+                workflow: workflow.clone(),
+                group_code: cls.group_code.unwrap_or_default(),
+                status: cls.status.unwrap_or_default(),
+                sheet_number: cls.sheet_number,
             });
         } else {
             rejected.push(serde_json::json!({ "path": path, "reason": "Format file tidak didukung (gunakan ZIP/JPG/PNG)" }));
@@ -138,38 +169,59 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
         return env.new_string(json_err(msg)).unwrap().into_raw();
     }
 
-    let count = photos.len();
+    let mut ready_count = 0usize;
+    let mut review_count = 0usize;
     let items: Vec<serde_json::Value> = photos
         .iter()
         .map(|ph| {
+            let cls = classify::classify_photo(&ph.workflow, &ph.name);
+            if cls.needs_review {
+                review_count += 1;
+            } else {
+                ready_count += 1;
+            }
             let fname = ph.name.split('/').last().unwrap_or(&ph.name);
             let thumb = format!("/api/inventory/session/{}/photo?path={}", sid, ph.name);
             serde_json::json!({
+                "id": ph.name,
                 "index": ph.index,
+                "source_index": ph.index,
                 "path": ph.name,
                 "relative_path": ph.name,
                 "name": fname,
                 "filename": fname,
                 "size": ph.size,
-                "status": "ready",
-                "needs_review": false,
-                "group_code": "",
+                "size_bytes": ph.size,
+                "workflow": ph.workflow,
+                "suggested_group_code": cls.suggested_group_code,
+                "group_code": cls.group_code,
+                "suggested_status": cls.suggested_status,
+                "status": cls.status,
+                "sheet_number": ph.sheet_number,
+                "state": cls.state,
+                "needs_review": cls.needs_review,
+                "reason": cls.reason,
+                "detection_source": cls.detection_source,
+                "detection_confidence": cls.detection_confidence,
                 "thumbnail_url": thumb
             })
         })
         .collect();
 
+    let count = photos.len();
     if let Ok(mut st) = STATE.lock() {
         st.sessions.insert(sid.clone(), photos);
     }
 
     let res = serde_json::json!({
         "ok": true,
+        "workflow": workflow,
         "session_id": sid,
         "photo_count": count,
         "total_photos": count,
-        "ready": count,
-        "needs_review": 0,
+        "ready": ready_count,
+        "needs_review": review_count,
+        "all_accounted_for": true,
         "rejected": rejected,
         "items": items,
         "photos": items,
@@ -177,6 +229,19 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
     })
     .to_string();
     env.new_string(res).unwrap().into_raw()
+}
+
+pub fn read_photo_bytes(entry: &PhotoEntry) -> Option<Vec<u8>> {
+    if entry.in_zip {
+        let file = File::open(&entry.source_path).ok()?;
+        let mut archive = ZipArchive::new(file).ok()?;
+        let mut zentry = archive.by_name(&entry.name).ok()?;
+        let mut buf = Vec::new();
+        zentry.read_to_end(&mut buf).ok()?;
+        Some(buf)
+    } else {
+        std::fs::read(&entry.source_path).ok()
+    }
 }
 
 #[no_mangle]
@@ -211,29 +276,9 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeGetThumbnail(
         None => return empty,
     };
 
-    let raw = if photo.in_zip {
-        let file = match File::open(&photo.source_path) {
-            Ok(f) => f,
-            Err(_) => return empty,
-        };
-        let mut archive = match ZipArchive::new(file) {
-            Ok(a) => a,
-            Err(_) => return empty,
-        };
-        let mut entry = match archive.by_name(&photo.name) {
-            Ok(e) => e,
-            Err(_) => return empty,
-        };
-        let mut buf = Vec::new();
-        if entry.read_to_end(&mut buf).is_err() {
-            return empty;
-        }
-        buf
-    } else {
-        match std::fs::read(&photo.source_path) {
-            Ok(b) => b,
-            Err(_) => return empty,
-        }
+    let raw = match read_photo_bytes(&photo) {
+        Some(b) => b,
+        None => return empty,
     };
 
     let img = match image::load_from_memory(&raw) {
@@ -300,19 +345,21 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeGenerateWorkbook(
     let opath: String = env.get_string(&output_path).map(|s| s.into()).unwrap_or_default();
     let mjson: String = env.get_string(&manifest_json).map(|s| s.into()).unwrap_or_default();
 
+    let session_map = STATE.lock().map(|s| s.sessions.clone()).unwrap_or_default();
+
     if let Ok(mut st) = STATE.lock() {
         st.last_job_status = serde_json::json!({
             "ok": true,
             "job_id": jid,
             "status": "running",
-            "percent": 35,
-            "stage_label": "Menyusun workbook di Rust Core",
-            "current_operation": "Membaca template dan mengisi identitas proyek."
+            "percent": 40,
+            "stage_label": "Mengkloning sheet & menyisipkan foto di Rust Core",
+            "current_operation": "Membaca template, mengisi identitas, dan menyusun gambar."
         })
         .to_string();
     }
 
-    let result = ooxml::generate_workbook(&tpath, &opath, &mjson);
+    let result = ooxml::generate_workbook(&tpath, &opath, &mjson, &session_map);
 
     if let Ok(mut st) = STATE.lock() {
         if result.ok {
