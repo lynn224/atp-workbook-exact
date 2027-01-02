@@ -1,0 +1,40 @@
+name: Build Native Rust Core (.so)
+
+on:
+  push:
+    branches: [ "native-rust" ]
+  workflow_dispatch:
+
+jobs:
+  build-rust-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r26d
+
+      - name: Build libwgexact_core.so for Android ABIs
+        working-directory: rust_core
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a -o ../app/src/main/jniLibs build --release
+
+      - name: Upload compiled .so artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: wgexact-rust-jnilibs
+          path: app/src/main/jniLibs/

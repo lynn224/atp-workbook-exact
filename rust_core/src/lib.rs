@@ -1,0 +1,181 @@
+use jni::objects::{JByteArray, JClass, JString};
+use jni::sys::{jbyteArray, jstring};
+use jni::JNIEnv;
+use once_cell::sync::Lazy;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::fs::File;
+use std::io::{Cursor, Read};
+use std::sync::Mutex;
+use zip::ZipArchive;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct PhotoEntry {
+    index: usize,
+    name: String,
+    size: u64,
+}
+
+#[derive(Debug, Default)]
+struct AppState {
+    sessions: HashMap<String, (String, Vec<PhotoEntry>)>,
+    last_job_status: String,
+}
+
+static STATE: Lazy<Mutex<AppState>> = Lazy::new(|| Mutex::new(AppState::default()));
+
+fn json_err(msg: &str) -> String {
+    serde_json::json!({ "ok": false, "error": msg }).to_string()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeHealth(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let res = serde_json::json!({
+        "ok": true,
+        "engine": "rust-core",
+        "version": env!("CARGO_PKG_VERSION"),
+        "http_server": false
+    })
+    .to_string();
+    env.new_string(res).unwrap().into_raw()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeScanZip(
+    mut env: JNIEnv,
+    _class: JClass,
+    session_id: JString,
+    zip_path: JString,
+) -> jstring {
+    let sid: String = match env.get_string(&session_id) {
+        Ok(s) => s.into(),
+        Err(e) => return env.new_string(json_err(&e.to_string())).unwrap().into_raw(),
+    };
+    let path: String = match env.get_string(&zip_path) {
+        Ok(s) => s.into(),
+        Err(e) => return env.new_string(json_err(&e.to_string())).unwrap().into_raw(),
+    };
+
+    let file = match File::open(&path) {
+        Ok(f) => f,
+        Err(e) => return env.new_string(json_err(&format!("Gagal membuka ZIP: {}", e))).unwrap().into_raw(),
+    };
+    let mut archive = match ZipArchive::new(file) {
+        Ok(a) => a,
+        Err(e) => return env.new_string(json_err(&format!("ZIP tidak valid: {}", e))).unwrap().into_raw(),
+    };
+
+    let mut photos = Vec::new();
+    for i in 0..archive.len() {
+        if let Ok(entry) = archive.by_index(i) {
+            if entry.is_file() {
+                let name = entry.name().to_string();
+                let lower = name.to_lowercase();
+                if lower.ends_with(".jpg") || lower.ends_with(".jpeg") || lower.ends_with(".png") {
+                    photos.push(PhotoEntry {
+                        index: photos.len(),
+                        name,
+                        size: entry.size(),
+                    });
+                }
+            }
+        }
+    }
+
+    let count = photos.len();
+    if let Ok(mut st) = STATE.lock() {
+        st.sessions.insert(sid.clone(), (path, photos));
+    }
+
+    let res = serde_json::json!({
+        "ok": true,
+        "session_id": sid,
+        "photo_count": count
+    })
+    .to_string();
+    env.new_string(res).unwrap().into_raw()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeGetThumbnail(
+    mut env: JNIEnv,
+    _class: JClass,
+    session_id: JString,
+    photo_name: JString,
+) -> jbyteArray {
+    let empty = env.new_byte_array(0).unwrap().into_raw();
+    let sid: String = match env.get_string(&session_id) {
+        Ok(s) => s.into(),
+        Err(_) => return empty,
+    };
+    let pname: String = match env.get_string(&photo_name) {
+        Ok(s) => s.into(),
+        Err(_) => return empty,
+    };
+
+    let zip_path = {
+        let st = match STATE.lock() {
+            Ok(s) => s,
+            Err(_) => return empty,
+        };
+        match st.sessions.get(&sid) {
+            Some((p, _)) => p.clone(),
+            None => return empty,
+        }
+    };
+
+    let file = match File::open(&zip_path) {
+        Ok(f) => f,
+        Err(_) => return empty,
+    };
+    let mut archive = match ZipArchive::new(file) {
+        Ok(a) => a,
+        Err(_) => return empty,
+    };
+    let mut entry = match archive.by_name(&pname) {
+        Ok(e) => e,
+        Err(_) => return empty,
+    };
+
+    let mut raw = Vec::new();
+    if entry.read_to_end(&mut raw).is_err() {
+        return empty;
+    }
+
+    let img = match image::load_from_memory(&raw) {
+        Ok(im) => im.thumbnail(240, 180),
+        Err(_) => return empty,
+    };
+
+    let mut out = Cursor::new(Vec::new());
+    if img.write_to(&mut out, image::ImageFormat::Jpeg).is_err() {
+        return empty;
+    }
+
+    let bytes = out.into_inner();
+    match env.byte_array_from_slice(&bytes) {
+        Ok(arr) => arr.into_raw(),
+        Err(_) => empty,
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeGetJobStatus(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jstring {
+    let status = STATE
+        .lock()
+        .map(|s| {
+            if s.last_job_status.is_empty() {
+                r#"{"ok":true,"status":"idle"}"#.to_string()
+            } else {
+                s.last_job_status.clone()
+            }
+        })
+        .unwrap_or_else(|_| json_err("state lock error"));
+    env.new_string(status).unwrap().into_raw()
+}
