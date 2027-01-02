@@ -11,6 +11,7 @@ object NativeBridge {
     external fun nativeScanZip(sessionId: String, zipPath: String): String
     external fun nativeGetThumbnail(sessionId: String, photoName: String): ByteArray
     external fun nativeGetJobStatus(): String
+    external fun nativeInspectXlsx(xlsxPath: String): String
 
     @JavascriptInterface
     fun health(): String = nativeHealth()
@@ -20,4 +21,7 @@ object NativeBridge {
 
     @JavascriptInterface
     fun getJobStatus(): String = nativeGetJobStatus()
+
+    @JavascriptInterface
+    fun inspectXlsx(xlsxPath: String): String = nativeInspectXlsx(xlsxPath)
 }

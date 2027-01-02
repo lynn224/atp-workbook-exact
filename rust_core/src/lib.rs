@@ -1,3 +1,4 @@
+mod ooxml;
 use jni::objects::{JByteArray, JClass, JString};
 use jni::sys::{jbyteArray, jstring};
 use jni::JNIEnv;
@@ -178,4 +179,19 @@ pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeGetJobStatus(
         })
         .unwrap_or_else(|_| json_err("state lock error"));
     env.new_string(status).unwrap().into_raw()
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_an_wgexact_NativeBridge_nativeInspectXlsx(
+    mut env: JNIEnv,
+    _class: JClass,
+    xlsx_path: JString,
+) -> jstring {
+    let path: String = match env.get_string(&xlsx_path) {
+        Ok(s) => s.into(),
+        Err(e) => return env.new_string(json_err(&e.to_string())).unwrap().into_raw(),
+    };
+    let result = ooxml::inspect_xlsx(&path);
+    let json = serde_json::to_string(&result).unwrap_or_else(|e| json_err(&e.to_string()));
+    env.new_string(json).unwrap().into_raw()
 }
