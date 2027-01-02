@@ -41,11 +41,12 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v3.5.0
+        with:
+          gradle-version: "8.5"
 
       - name: Build Native Release APK (No Chaquopy)
         run: |
-          chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          gradle assembleRelease --no-daemon
 
       - name: Rename APK
         run: |
